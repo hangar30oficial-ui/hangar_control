@@ -1,0 +1,2318 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<title>Hangar 30 — Gestão da Pizzaria</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Work+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root{
+  --bg:#F5F1E6;
+  --surface:#FFFFFF;
+  --surface-2:#ECE5D3;
+  --line: rgba(22,35,63,0.12);
+  --text:#16233F;
+  --text-dim: rgba(22,35,63,0.58);
+  --brand:#2F5C99;
+  --brand-dim: rgba(47,92,153,0.12);
+  --success:#3E7A5B;
+  --success-dim: rgba(62,122,91,0.13);
+  --danger:#B0453A;
+  --danger-dim: rgba(176,69,58,0.13);
+  --warning:#B9862C;
+  --warning-dim: rgba(185,134,44,0.15);
+  --paper:#FFFFFF;
+  --paper-text:#2A2010;
+  --paper-line:#D8CFB4;
+  --radius:10px;
+}
+[data-theme="dark"]{
+  --bg:#0E1826;
+  --surface:#16233F;
+  --surface-2:#1E2E4F;
+  --line: rgba(240,235,221,0.10);
+  --text:#F0EBDD;
+  --text-dim: rgba(240,235,221,0.58);
+  --brand:#5C8FD6;
+  --brand-dim: rgba(92,143,214,0.18);
+  --success:#5FA37D;
+  --success-dim: rgba(95,163,125,0.18);
+  --danger:#D2796A;
+  --danger-dim: rgba(210,121,106,0.18);
+  --warning:#D9A54A;
+  --warning-dim: rgba(217,165,74,0.18);
+}
+*{box-sizing:border-box;}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:'Work Sans', sans-serif;
+  -webkit-font-smoothing:antialiased;
+  transition: background .2s ease, color .2s ease;
+}
+h1,h2,h3,.display{ font-family:'Oswald', sans-serif; font-weight:600; letter-spacing:0.01em; text-transform:uppercase; }
+.mono{ font-family:'IBM Plex Mono', monospace; }
+
+#app{ display:flex; min-height:100vh; }
+
+/* SIDEBAR */
+.sidebar{
+  width:212px; flex-shrink:0; background:var(--surface);
+  border-right:1px solid var(--line);
+  padding:22px 14px; display:flex; flex-direction:column; gap:4px;
+  transition: background .2s ease;
+}
+.brand{
+  font-family:'Oswald', sans-serif; font-weight:700; font-size:19px; text-transform:uppercase;
+  padding:4px 10px 4px 10px; display:flex; align-items:center; gap:9px;
+  color:var(--text);
+}
+.brand .badge-dot{ width:22px; height:22px; border-radius:50%; background:var(--brand); display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0; }
+.brand-sub{ padding:0 10px 20px 10px; font-size:10.5px; color:var(--text-dim); letter-spacing:.08em; text-transform:uppercase; }
+.nav-item{
+  display:flex; align-items:center; gap:10px;
+  padding:10px 12px; border-radius:var(--radius); cursor:pointer;
+  color:var(--text-dim); font-size:14px; font-weight:500;
+  transition:background .15s ease, color .15s ease;
+  user-select:none;
+}
+.nav-item:hover{ background:var(--surface-2); color:var(--text); }
+.nav-item.active{ background:var(--brand-dim); color:var(--brand); font-weight:600; }
+.nav-item .ic{ width:16px; text-align:center; }
+.sidebar-foot{ margin-top:auto; padding:10px; display:flex; flex-direction:column; gap:10px; }
+.theme-toggle{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:var(--surface-2); border-radius:20px; padding:6px 6px 6px 12px; cursor:pointer; font-size:12px; color:var(--text-dim);
+}
+.theme-toggle .switch{ width:34px; height:19px; background:var(--brand); border-radius:20px; position:relative; flex-shrink:0; }
+.theme-toggle .switch .knob{ width:15px; height:15px; background:#fff; border-radius:50%; position:absolute; top:2px; left:2px; transition:left .15s ease; }
+[data-theme="dark"] .theme-toggle .switch .knob{ left:17px; }
+
+/* MAIN */
+.content{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.topbar{
+  padding:24px 32px 6px 32px; display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap;
+}
+.topbar h1{ font-size:24px; margin:0; }
+.topbar .sub{ color:var(--text-dim); font-size:13px; margin-top:4px; font-family:'Work Sans'; text-transform:none; letter-spacing:0; }
+#view{ padding:20px 32px 60px 32px; }
+
+.btn{
+  border:none; cursor:pointer; border-radius:8px; font-family:'Work Sans',sans-serif;
+  font-weight:600; font-size:13.5px; padding:9px 16px; display:inline-flex; align-items:center; gap:6px;
+  transition:transform .1s ease, filter .15s ease;
+}
+.btn:active{ transform:scale(0.97); }
+.btn-primary{ background:var(--brand); color:#fff; }
+.btn-primary:hover{ filter:brightness(1.1); }
+.btn-ghost{ background:var(--surface-2); color:var(--text); }
+.btn-ghost:hover{ filter:brightness(0.96); }
+.btn-sm{ padding:6px 11px; font-size:12.5px; }
+
+/* CARDS / GRID */
+.grid{ display:grid; gap:14px; }
+.grid-4{ grid-template-columns:repeat(4,1fr); }
+.grid-2{ grid-template-columns:repeat(2,1fr); }
+@media(max-width:900px){ .grid-4{grid-template-columns:repeat(2,1fr);} .grid-2{grid-template-columns:1fr;} }
+
+.card{
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+  padding:16px 18px; transition: background .2s ease;
+}
+.stat-card .label{ font-size:11.5px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.05em; }
+.stat-card .value{ font-family:'Oswald',sans-serif; font-size:26px; font-weight:600; margin-top:6px; }
+.stat-card .value.brand{ color:var(--brand); }
+.stat-card .value.danger{ color:var(--danger); }
+.stat-card .value.warning{ color:var(--warning); }
+.stat-card .value.success{ color:var(--success); }
+
+.section-title{ font-size:13px; margin:26px 0 12px 0; color:var(--text-dim); text-transform:uppercase; letter-spacing:.08em; font-family:'Oswald'; }
+.section-title:first-child{ margin-top:0; }
+
+.empty{
+  border:1px dashed var(--line); border-radius:var(--radius); padding:34px 20px; text-align:center;
+  color:var(--text-dim); font-size:14px;
+}
+.empty .btn{ margin-top:12px; }
+
+.chart-card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; }
+.chart-card .chart-title{ font-size:13px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.05em; margin-bottom:12px; font-family:'Oswald'; }
+.chart-wrap{ height:220px; position:relative; }
+
+/* KANBAN */
+.board{ display:grid; grid-template-columns:repeat(5,1fr); gap:12px; align-items:start; }
+@media(max-width:1100px){ .board{ grid-template-columns:repeat(2,1fr); } }
+@media(max-width:640px){ .board{ grid-template-columns:1fr; } }
+.col{ background:var(--surface-2); border-radius:var(--radius); padding:10px; min-height:60px; }
+.col-head{ display:flex; align-items:center; justify-content:space-between; padding:6px 6px 10px 6px; }
+.col-head .name{ font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; font-family:'Oswald'; color:var(--text-dim); }
+.col-head .count{ font-family:'IBM Plex Mono'; font-size:11px; color:var(--text-dim); }
+
+.ticket{
+  background:var(--paper); color:var(--paper-text); border-radius:6px; padding:12px 12px 10px 12px; margin-bottom:10px;
+  position:relative; box-shadow:0 2px 6px rgba(0,0,0,0.18);
+  background-image:
+    radial-gradient(circle at 0 8px, var(--surface-2) 4px, transparent 4.5px),
+    radial-gradient(circle at 100% 8px, var(--surface-2) 4px, transparent 4.5px);
+}
+.ticket .cliente{ font-weight:600; font-size:14px; font-family:'Oswald'; text-transform:none; }
+.ticket .tipo{ font-size:11px; color:#7A6E52; text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+.ticket .itens{ font-size:12.5px; color:#4A4030; margin:6px 0; line-height:1.5; }
+.ticket .total{ font-family:'IBM Plex Mono'; font-weight:600; font-size:13.5px; margin-top:6px; border-top:1px dashed var(--paper-line); padding-top:6px; }
+.ticket .actions{ display:flex; gap:6px; margin-top:9px; }
+.ticket .actions .btn{ flex:1; justify-content:center; padding:6px 8px; font-size:11.5px; }
+
+/* TABLE */
+table{ width:100%; border-collapse:collapse; }
+th{ text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim); padding:8px 10px; border-bottom:1px solid var(--line); font-family:'Oswald'; }
+td{ padding:10px 10px; border-bottom:1px solid var(--line); font-size:13.5px; }
+tr:last-child td{ border-bottom:none; }
+.badge{ display:inline-block; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; }
+.badge-low{ background:var(--warning-dim); color:var(--warning); }
+.badge-ok{ background:var(--success-dim); color:var(--success); }
+.badge-danger{ background:var(--danger-dim); color:var(--danger); }
+.row-actions{ display:flex; gap:6px; justify-content:flex-end; }
+.icon-btn{ background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:13px; padding:4px 6px; border-radius:6px; }
+.icon-btn:hover{ background:var(--surface-2); color:var(--text); }
+
+/* menu (cardápio) */
+.pizza-card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+.pizza-card .name{ font-family:'Oswald',sans-serif; font-weight:600; font-size:16px; }
+.pizza-card table{ font-size:12px; }
+.pizza-card th, .pizza-card td{ padding:5px 4px; font-size:11.5px; }
+.pizza-card .margin-pos{ color:var(--success); font-weight:600; }
+.pizza-card .margin-neg{ color:var(--danger); font-weight:600; }
+.pizza-card .no-recipe{ font-size:11.5px; color:var(--text-dim); font-style:italic; }
+.pizza-card .ficha-titulo{ font-family:'Oswald'; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim); }
+.pizza-card .ficha-lista{ display:flex; flex-direction:column; gap:3px; background:var(--surface-2); border-radius:8px; padding:8px 10px; }
+.pizza-card .ficha-item{ display:flex; justify-content:space-between; font-size:12px; gap:8px; }
+.pizza-card .ficha-item span:last-child{ color:var(--text-dim); flex-shrink:0; }
+.pizza-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+
+/* MODAL */
+.overlay{
+  position:fixed; inset:0; background:rgba(10,10,10,0.55); display:flex; align-items:center; justify-content:center;
+  z-index:50; padding:20px;
+}
+.modal{
+  background:var(--surface); border:1px solid var(--line); border-radius:14px; width:100%; max-width:460px;
+  padding:22px 22px 20px 22px; max-height:88vh; overflow-y:auto;
+}
+.modal h2{ font-size:18px; margin:0 0 16px 0; }
+.field{ margin-bottom:13px; }
+.field label{ display:block; font-size:11.5px; color:var(--text-dim); margin-bottom:5px; text-transform:uppercase; letter-spacing:.04em; font-family:'Oswald'; }
+input, select{
+  width:100%; background:var(--surface-2); border:1px solid var(--line); color:var(--text);
+  padding:9px 11px; border-radius:8px; font-size:14px; font-family:'Work Sans',sans-serif;
+}
+input:focus, select:focus{ outline:2px solid var(--brand); outline-offset:1px; }
+.field-row{ display:flex; gap:10px; }
+.field-row .field{ flex:1; }
+.modal-actions{ display:flex; gap:8px; margin-top:18px; justify-content:flex-end; }
+.item-line{ display:flex; align-items:center; gap:8px; background:var(--surface-2); border-radius:8px; padding:7px 10px; margin-bottom:6px; font-size:13px; }
+.item-line span{ flex:1; }
+.itens-somados{ text-align:right; font-family:'IBM Plex Mono'; font-size:15px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); }
+.hint{ font-size:11.5px; color:var(--text-dim); margin-top:-6px; margin-bottom:10px; }
+.warn-line{ font-size:11.5px; color:var(--danger); margin:2px 0 8px 0; }
+
+/* ===== BOTÕES: cada função tem sua cor, legível no modo claro e no escuro ===== */
+.btn-ghost{ border:1px solid var(--line); }
+.btn-success{ background:var(--success); color:#fff; }
+.btn-danger{ background:var(--danger); color:#fff; }
+.btn-warning{ background:var(--warning); color:#fff; }
+.btn-success:hover, .btn-danger:hover, .btn-warning:hover{ filter:brightness(1.1); }
+/* no modo escuro as cores de destaque ficam mais claras, então o texto vira escuro p/ manter contraste */
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .btn-success,
+[data-theme="dark"] .btn-danger,
+[data-theme="dark"] .btn-warning{ color:#0E1826; }
+
+.icon-btn{ font-weight:600; }
+.icon-btn.edit{ color:var(--brand); }
+.icon-btn.del{ color:var(--danger); }
+.icon-btn.ok{ color:var(--success); }
+.icon-btn.edit:hover{ background:var(--brand-dim); color:var(--brand); }
+.icon-btn.del:hover{ background:var(--danger-dim); color:var(--danger); }
+.icon-btn.ok:hover{ background:var(--success-dim); color:var(--success); }
+
+/* Botões do ticket: o papel do ticket é branco nos DOIS modos, por isso estas cores são fixas */
+.ticket .actions{ flex-wrap:wrap; }
+.tk-btn{ border:none; cursor:pointer; border-radius:6px; font-family:'Work Sans',sans-serif; font-weight:600; font-size:11.5px;
+  padding:7px 10px; color:#fff; display:inline-flex; align-items:center; justify-content:center; gap:4px; transition:filter .15s ease, transform .1s ease; }
+.tk-btn:hover{ filter:brightness(1.12); }
+.tk-btn:active{ transform:scale(0.97); }
+.tk-next{ background:#2F5C99; flex:1; }
+.tk-print{ background:#3E7A5B; }
+.tk-del{ background:#B0453A; }
+.ticket .cupom-num{ font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:11px; color:#2F5C99; background:rgba(47,92,153,0.10);
+  display:inline-block; padding:2px 7px; border-radius:4px; margin-bottom:6px; }
+
+/* Aviso rápido (substitui alert) */
+#toast-root{ position:fixed; top:16px; right:16px; z-index:100; display:flex; flex-direction:column; gap:8px; max-width:340px; }
+.toast{ background:var(--surface); color:var(--text); border:1px solid var(--line); border-left:4px solid var(--brand);
+  border-radius:8px; padding:11px 14px; font-size:13.5px; box-shadow:0 6px 20px rgba(0,0,0,0.25); }
+.toast.erro{ border-left-color:var(--danger); }
+.toast.ok{ border-left-color:var(--success); }
+.toast.aviso{ border-left-color:var(--warning); }
+
+/* Cupom (visualização na tela e impressão) */
+.cupom-paper{ background:#fff; color:#000; font-family:'IBM Plex Mono',monospace; padding:16px 14px; border-radius:6px; border:1px solid var(--line); }
+.pc-header{ font-family:'Oswald',sans-serif; font-size:22px; font-weight:700; text-align:center; }
+.pc-sub{ text-align:center; font-size:12px; margin-bottom:6px; }
+.pc-num{ text-align:center; font-size:20px; font-weight:700; margin:4px 0; }
+.pc-line{ border-top:1px dashed #000; margin:8px 0; }
+.pc-row{ display:flex; justify-content:space-between; font-size:13px; margin:4px 0; gap:10px; }
+.pc-total{ font-size:17px; margin-top:6px; }
+.pc-item{ display:flex; gap:8px; font-size:13px; margin:5px 0; justify-content:space-between; }
+.pc-item.big{ font-size:16px; justify-content:flex-start; margin:8px 0; }
+.pc-qtd{ font-weight:700; }
+.pc-foot{ text-align:center; font-size:11px; margin-top:8px; }
+.login-wrap{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); padding:20px; z-index:200; overflow:auto; }
+.login-card{ background:var(--surface); border:1px solid var(--line); border-radius:14px; width:100%; max-width:380px; padding:26px 24px; color:var(--text); }
+
+/* Portal do motoboy */
+a.btn{ text-decoration:none; }
+.btn[disabled]{ cursor:not-allowed; }
+.stop-num{ width:30px; height:30px; border-radius:50%; background:var(--brand); color:#fff; display:flex; align-items:center;
+  justify-content:center; font-family:'IBM Plex Mono',monospace; font-weight:600; flex-shrink:0; }
+[data-theme="dark"] .stop-num{ color:#0E1826; }
+
+@media(max-width:760px){
+  #app{ flex-direction:column; }
+  .sidebar{ width:100%; flex-direction:row; order:2; position:sticky; bottom:0; border-right:none; border-top:1px solid var(--line);
+    padding:8px 6px; justify-content:space-between; gap:2px; overflow-x:auto; align-items:center; }
+  .brand, .brand-sub{ display:none; }
+  /* no celular o botão de modo claro/escuro fica na barra de baixo, só com o ícone */
+  .sidebar-foot{ margin:0; padding:0 4px; flex:0 0 auto; }
+  .theme-toggle{ padding:6px; }
+  .theme-toggle > span:first-child{ display:none; }
+  .nav-item{ flex-direction:column; font-size:10px; padding:8px 6px; gap:3px; flex:1; text-align:center; }
+  .content{ order:1; }
+  .topbar, #view{ padding-left:16px; padding-right:16px; }
+  .board{ grid-template-columns:1fr; }
+}
+@media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
+
+/* PRINT — comanda de cozinha */
+#print-area{ display:none; }
+@media print{
+  body *{ visibility:hidden; }
+  #print-area, #print-area *{ visibility:visible; }
+  #print-area{
+    display:block; position:absolute; top:0; left:0; width:100%;
+    font-family:'IBM Plex Mono', monospace; color:#000; background:#fff; padding:10px;
+  }
+}
+</style>
+</head>
+<body>
+<div id="login-root"></div>
+<div id="app" style="display:none">
+  <nav class="sidebar" id="sidebar"></nav>
+  <main class="content">
+    <div class="topbar">
+      <div>
+        <h1 id="topbar-title" class="display">Painel</h1>
+        <div class="sub" id="topbar-sub"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><div id="topbar-action"></div><div id="topbar-user"></div></div>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+<div id="modal-root"></div>
+<div id="print-area"></div>
+
+<script>
+const TABS = [
+  {id:'dashboard', label:'Painel', ic:'◆'},
+  {id:'pedidos', label:'Pedidos', ic:'🍕'},
+  {id:'motoboy', label:'Motoboy', ic:'🏍️'},
+  {id:'caixa', label:'Caixa', ic:'💰'},
+  {id:'estoque', label:'Estoque', ic:'▤'},
+  {id:'financeiro', label:'Financeiro', ic:'$'},
+  {id:'cardapio', label:'Cardápio', ic:'☰'},
+];
+const STATUS = [
+  {id:'novo', label:'Novo'},
+  {id:'preparando', label:'Preparando'},
+  {id:'forno', label:'No forno'},
+  {id:'pronto', label:'Pronto'},
+  {id:'entregue', label:'Entregue'},
+];
+const SIZE_MULT = {P:0.8, M:1, G:1.3};
+
+// NOVO: state.caixa guarda as sessões diárias de caixa (abertura/fechamento).
+// NOVO: state.movimentosEstoque guarda o histórico de saídas/entradas de estoque
+// (principalmente as baixas automáticas geradas pelas vendas).
+let state = { tab:'dashboard', cardapio:[], pedidos:[], estoque:[], financeiro:[], caixa:[], movimentosEstoque:[], config:{}, papel:null, user:null, tema:'light', loading:true };
+let charts = {};
+let estoqueView = 'itens'; // 'itens' | 'saidas' — aba interna da tela de Estoque
+let financeiroView = 'lancamentos'; // 'lancamentos' | 'contas' — aba interna da tela de Financeiro
+
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+
+// CORRIGIDO: usa componentes de data LOCAIS (não toISOString, que é UTC).
+// Antes, perto da noite no fuso do Brasil (UTC-3), isso podia devolver o dia seguinte.
+function todayStr(){
+  const d = new Date();
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+function monthStr(){ return todayStr().slice(0,7); }
+
+// NOVO: mês local de um timestamp ISO completo (usado para agrupar pedidos por mês
+// sem cair no mesmo problema de fuso horário).
+function mesLocalDe(iso){
+  const dt = new Date(iso);
+  return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`;
+}
+
+function fmtMoney(v){ return 'R$ ' + (Number(v)||0).toFixed(2).replace('.',','); }
+
+// CORRIGIDO: "new Date('2026-09-24')" é interpretado como meia-noite em UTC pelo
+// JavaScript. Ao formatar em pt-BR (fuso local, UTC-3 no Brasil), isso fazia a data
+// aparecer um dia ANTES do que foi salvo. Agora construímos a data com os
+// componentes (ano/mês/dia) diretamente no fuso local, sem passar por UTC.
+function fmtDate(d){
+  if(!d) return '';
+  const [y,m,day] = d.split('-').map(Number);
+  return new Date(y, (m||1)-1, day||1).toLocaleDateString('pt-BR');
+}
+
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+// NOVO: escapa texto digitado pelo usuário antes de colocar no HTML (um nome de
+// cliente com "<" ou aspas não quebra mais a tela).
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// NOVO: formato do número do cupom: #0012
+function fmtCupom(n){ return n ? '#' + String(n).padStart(4,'0') : '—'; }
+
+// NOVO: aviso rápido na tela. Substitui alert(), que pode ser bloqueado em alguns
+// ambientes (e aí o aviso simplesmente não apareceria).
+function toast(msg, tipo, ms){
+  let root = document.getElementById('toast-root');
+  if(!root){ root = document.createElement('div'); root.id = 'toast-root'; document.body.appendChild(root); }
+  const el = document.createElement('div');
+  el.className = 'toast ' + (tipo||'');
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(()=>{ el.remove(); }, ms || 5000);
+}
+
+// NOVO: confirmação em janela própria. Substitui confirm(), que pode ser bloqueado
+// e nesse caso os botões de excluir pareceriam "quebrados".
+let _confirmCb = null;
+function askConfirm(msgHtml, onYes, opts){
+  opts = opts || {};
+  _confirmCb = onYes;
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" style="max-width:400px;">
+    <h2>${opts.title||'Confirmar'}</h2>
+    <p style="font-size:14px;line-height:1.5;margin:0;">${msgHtml}</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn ${opts.danger===false?'btn-primary':'btn-danger'}" onclick="runConfirm()">${opts.okLabel||'Excluir'}</button>
+    </div></div></div>`;
+}
+function runConfirm(){ const cb = _confirmCb; _confirmCb = null; closeModal(); if(cb) cb(); }
+
+/* ---------- SUPABASE: login, banco de dados e sincronização ---------- */
+// Os dados ficam no Supabase (Postgres), uma linha por item (pedido, ingrediente...).
+// Duas pessoas/aparelhos podem usar ao mesmo tempo sem apagar o trabalho um do outro.
+let sb = null;
+const COLECOES = { cardapio:'cardapio', pedidos:'pedidos', estoque:'estoque', financeiro:'financeiro', caixa:'caixa', movimentosEstoque:'mov_estoque' };
+const ORDEM_DESC = { movimentosEstoque:true }; // histórico: mais novo primeiro
+let snapshots = {};     // por coleção: Map(id -> {json, ord}) = o que o servidor já tem
+let salvando = 0;       // gravações/ações em andamento (evita recarregar por cima delas)
+let mutacoes = 0;       // contador de gravações, para descartar recargas desatualizadas
+let reconciliando = false, recarregando = false;
+
+function temConfig(){
+  const u = window.SUPABASE_URL||'', k = window.SUPABASE_ANON_KEY||'';
+  return !!u && !!k && !/COLE_AQUI/.test(u+k);
+}
+function abasVisiveis(){ return state.papel==='motoboy' ? TABS.filter(t=>t.id==='motoboy') : TABS; }
+function dataLocalDe(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+// lê uma coleção inteira, de 1000 em 1000 (o servidor limita cada resposta)
+async function buscarColecao(chave){
+  const tabela = COLECOES[chave], desc = !!ORDEM_DESC[chave], TAM = 1000, linhas = [];
+  for(let de=0;;de+=TAM){
+    const { data, error } = await sb.from(tabela).select('id,ord,dados')
+      .order('ord',{ascending:!desc}).order('id',{ascending:true}).range(de, de+TAM-1);
+    if(error) throw error;
+    linhas.push(...data);
+    if(data.length<TAM) break;
+  }
+  const snap = new Map();
+  linhas.forEach(r=>snap.set(r.id,{ json:JSON.stringify(r.dados), ord:r.ord }));
+  return { dados: linhas.map(r=>r.dados), snap };
+}
+
+async function loadKey(key, fallback){
+  if(key==='tema'){ try{ return localStorage.getItem('hangar_tema') || fallback; }catch(e){ return fallback; } }
+  if(key==='config'){
+    const { data, error } = await sb.from('config').select('dados').eq('id','principal').maybeSingle();
+    if(error) throw error;
+    return data ? data.dados : fallback;
+  }
+  return fallback;
+}
+
+// grava só o que mudou: novos/alterados viram upsert, removidos viram delete
+async function saveKey(key, value){
+  if(key==='tema'){ try{ localStorage.setItem('hangar_tema', value); }catch(e){} return; }
+  if(state.papel!=='dono') return; // só o dono grava; o motoboy usa funções próprias
+  mutacoes++; salvando++;
+  try{
+    if(key==='config'){
+      const { error } = await sb.from('config').upsert({ id:'principal', dados:value }, { onConflict:'id' });
+      if(error) throw error;
+      return;
+    }
+    if(!COLECOES[key]) return;
+    const tabela = COLECOES[key], snap = snapshots[key] || new Map();
+    const atuais = new Set(), mudar = [], novos = [], n = value.length, base = Date.now();
+    value.forEach((item,i)=>{
+      atuais.add(item.id);
+      const json = JSON.stringify(item), ant = snap.get(item.id);
+      if(!ant){ const ord = base + (ORDEM_DESC[key] ? (n-i) : i)/1000; mudar.push({ id:item.id, ord, dados:item }); novos.push([item.id,{json,ord}]); }
+      else if(ant.json!==json){ mudar.push({ id:item.id, ord:ant.ord, dados:item }); novos.push([item.id,{json,ord:ant.ord}]); }
+    });
+    const remover = [...snap.keys()].filter(id=>!atuais.has(id));
+    if(mudar.length){ const { error } = await sb.from(tabela).upsert(mudar, { onConflict:'id' }); if(error) throw error; }
+    if(remover.length){ const { error } = await sb.from(tabela).delete().in('id', remover); if(error) throw error; }
+    novos.forEach(([id,v])=>snap.set(id,v)); remover.forEach(id=>snap.delete(id)); // só depois de gravar com sucesso
+    snapshots[key] = snap;
+  }catch(e){
+    console.error('Erro ao salvar', key, e);
+    toast('Não consegui salvar no servidor ('+key+'). Confira a internet e tente de novo.','erro',8000);
+  }finally{ salvando--; }
+}
+
+async function loadAll(){
+  const cols = state.papel==='motoboy' ? ['pedidos'] : Object.keys(COLECOES);
+  const res = await Promise.all(cols.map(k=>buscarColecao(k)));
+  cols.forEach((k,i)=>{ state[k] = res[i].dados; snapshots[k] = res[i].snap; });
+  state.config = (await loadKey('config', {})) || {};
+  state.tema = await loadKey('tema','light');
+  document.documentElement.setAttribute('data-theme', state.tema);
+  state.loading = false;
+  await reconciliarEntregas();
+  render();
+}
+
+// atualiza a tela com o que outras pessoas/aparelhos fizeram (ex.: motoboy entregou)
+async function recarregar(){
+  if(recarregando || salvando>0 || !sb || !state.papel) return;
+  recarregando = true;
+  const m0 = mutacoes;
+  try{
+    const cols = state.papel==='motoboy' ? ['pedidos'] : Object.keys(COLECOES);
+    const res = await Promise.all(cols.map(k=>buscarColecao(k)));
+    const cfg = await loadKey('config', {});
+    // se algo foi gravado enquanto buscávamos, esta leitura já está velha: descarta
+    if(salvando>0 || mutacoes!==m0) return;
+    cols.forEach((k,i)=>{ state[k] = res[i].dados; snapshots[k] = res[i].snap; });
+    state.config = cfg || {};
+    await reconciliarEntregas();
+    render();
+  }catch(e){ console.error('Erro ao atualizar', e); }
+  finally{ recarregando = false; }
+}
+
+// vendas entregues pelo motoboy ainda não lançadas: o dono lança (receita + baixa de estoque)
+async function reconciliarEntregas(){
+  if(reconciliando || state.papel!=='dono') return;
+  reconciliando = true; salvando++;
+  try{
+    const pend = state.pedidos.filter(p=>p.status==='entregue' && !p.lancado);
+    let mudou = false;
+    for(const p of pend){ if(await lancarEntrega(p)) mudou = true; }
+    if(mudou) await saveKey('pedidos', state.pedidos);
+  }catch(e){ console.error('Erro ao lançar entregas', e); }
+  finally{ reconciliando = false; salvando--; }
+}
+
+function iniciarSincronizacao(){
+  let t = null; const agendar = ()=>{ clearTimeout(t); t = setTimeout(recarregar, 600); };
+  try{
+    const ch = sb.channel('hangar-db');
+    ['pedidos','cardapio','estoque','financeiro','caixa','mov_estoque','config'].forEach(tab=>
+      ch.on('postgres_changes', { event:'*', schema:'public', table:tab }, agendar));
+    ch.subscribe();
+  }catch(e){ console.error('Tempo real indisponível', e); }
+  setInterval(()=>{ if(!document.hidden) recarregar(); }, 30000); // plano B: confere a cada 30 s
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) recarregar(); });
+}
+
+async function proximoCupom(){
+  const { data, error } = await sb.rpc('proximo_cupom');
+  if(error) throw error;
+  return Number(data);
+}
+
+/* ---------- LOGIN ---------- */
+function telaCheia(html){
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-root').innerHTML = `<div class="login-wrap"><div class="login-card">${html}</div></div>`;
+}
+function mostrarLogin(){
+  telaCheia(`<div class="brand" style="justify-content:center;font-size:24px;"><span class="badge-dot">✈️</span>Hangar 30</div>
+    <div class="brand-sub" style="padding:0 0 18px 0;text-align:center;">Entrar no sistema</div>
+    <div class="field"><label>E-mail</label><input id="l-email" type="email" autocomplete="username" onkeydown="if(event.key==='Enter')document.getElementById('l-senha').focus()"></div>
+    <div class="field"><label>Senha</label><input id="l-senha" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()"></div>
+    <div id="l-erro" class="warn-line" style="min-height:18px;"></div>
+    <button id="l-btn" class="btn btn-primary" style="width:100%;justify-content:center;" onclick="entrar()">Entrar</button>`);
+}
+function mostrarAviso(titulo, texto, comSair){
+  telaCheia(`<h2 style="margin-top:0;">${titulo}</h2><p style="font-size:14px;line-height:1.5;">${texto}</p>
+    ${comSair ? `<button class="btn btn-ghost" onclick="sair()">Sair</button>` : ''}`);
+}
+async function entrar(){
+  const email = document.getElementById('l-email').value.trim(), senha = document.getElementById('l-senha').value;
+  const erro = document.getElementById('l-erro'), btn = document.getElementById('l-btn');
+  if(!email || !senha){ erro.textContent = 'Informe e-mail e senha.'; return; }
+  btn.disabled = true; btn.textContent = 'Entrando…'; erro.textContent = '';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password:senha });
+  if(error){
+    erro.textContent = /invalid/i.test(error.message||'') ? 'E-mail ou senha incorretos.' : ('Não foi possível entrar: ' + (error.message||'erro desconhecido'));
+    btn.disabled = false; btn.textContent = 'Entrar'; return;
+  }
+  await entrarNoApp(data.user);
+}
+async function sair(){
+  try{ await sb.auth.signOut(); }catch(e){}
+  location.reload();
+}
+async function entrarNoApp(user){
+  state.user = user;
+  try{
+    const { data:perfil, error } = await sb.from('perfis').select('papel,nome').eq('user_id', user.id).maybeSingle();
+    if(error) throw error;
+    if(!perfil){ mostrarAviso('Acesso não liberado', `A conta <b>${esc(user.email)}</b> ainda não tem permissão neste sistema. Peça ao dono para liberar o seu acesso.`, true); return; }
+    state.papel = perfil.papel; state.nomeUsuario = perfil.nome || '';
+    if(state.papel==='motoboy') state.tab = 'motoboy';
+    document.getElementById('login-root').innerHTML = '';
+    document.getElementById('app').style.display = '';
+    await loadAll();
+    iniciarSincronizacao();
+  }catch(e){
+    console.error(e);
+    mostrarAviso('Não consegui carregar os dados', `Confira a internet e se o arquivo <code>schema.sql</code> foi executado no Supabase.<br><small>${esc(e.message||e)}</small>`, true);
+  }
+}
+async function iniciar(){
+  try{ document.documentElement.setAttribute('data-theme', localStorage.getItem('hangar_tema') || 'light'); }catch(e){}
+  if(!temConfig()){
+    mostrarAviso('Falta configurar', 'Abra o arquivo <code>config.js</code> e cole a URL e a chave do seu projeto Supabase (passo a passo no README).', false); return;
+  }
+  if(!window.supabase){
+    mostrarAviso('Sem conexão com a biblioteca', 'Não consegui carregar a biblioteca do Supabase. Confira a internet e recarregue a página.', false); return;
+  }
+  sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  const { data } = await sb.auth.getSession();
+  if(!data || !data.session){ mostrarLogin(); return; }
+  await entrarNoApp(data.session.user);
+}
+
+/* ---------- CONTA E BACKUP ---------- */
+function renderUsuario(){
+  const el = document.getElementById('topbar-user'); if(!el) return;
+  el.innerHTML = state.user ? `<button class="btn btn-ghost btn-sm" onclick="contaModal()">👤 Conta</button>` : '';
+}
+function contaModal(){
+  const dono = state.papel==='dono';
+  showModal(`
+    <h2>Minha conta</h2>
+    <div style="font-size:14px;margin-bottom:14px;">${esc(state.user.email)}<br><span class="badge ${dono?'badge-ok':'badge-low'}" style="margin-top:6px;">${dono?'dono':'motoboy'}</span></div>
+    ${ dono ? `<div class="section-title" style="margin-top:6px;">Backup dos dados</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <button class="btn btn-success btn-sm" onclick="baixarBackup()">⬇ Baixar backup</button>
+        <label class="btn btn-warning btn-sm" style="margin:0;">⬆ Restaurar backup<input type="file" accept="application/json,.json" style="display:none" onchange="lerBackup(this.files[0])"></label>
+      </div>
+      <div class="hint" style="margin-top:0;">Guarde um backup de vez em quando em um lugar seguro (Google Drive, e-mail).</div>` : '' }
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Fechar</button>
+      <button class="btn btn-danger" onclick="sair()">Sair</button>
+    </div>`);
+}
+function baixarBackup(){
+  const d = { versao:1, geradoEm:new Date().toISOString(), config:state.config };
+  Object.keys(COLECOES).forEach(k=>{ d[k] = state[k]; });
+  const blob = new Blob([JSON.stringify(d,null,1)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'backup-hangar30-' + todayStr() + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  toast('Backup baixado.','ok');
+}
+function lerBackup(file){
+  if(!file) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    let d; try{ d = JSON.parse(r.result); }catch(e){ toast('Arquivo inválido.','erro'); return; }
+    const ok = d && d.versao===1 && Object.keys(COLECOES).every(k=>Array.isArray(d[k]));
+    if(!ok){ toast('Este arquivo não parece um backup do Hangar 30.','erro'); return; }
+    askConfirm(`Restaurar o backup de <b>${esc((d.geradoEm||'').slice(0,10))}</b> (${d.pedidos.length} pedidos)? Isso <b>substitui todos os dados atuais</b>.`,
+      ()=>restaurarBackup(d), { title:'Restaurar backup', okLabel:'Restaurar' });
+  };
+  r.readAsText(file);
+}
+async function restaurarBackup(d){
+  for(const k of Object.keys(COLECOES)){ state[k] = d[k]; await saveKey(k, state[k]); }
+  state.config = d.config || {}; await saveKey('config', state.config);
+  try{ await sb.rpc('definir_cupom_minimo', { p_min: Math.max(0, ...state.pedidos.map(p=>p.numero||0)) }); }catch(e){ console.error(e); }
+  render(); toast('Backup restaurado.','ok');
+}
+
+async function toggleTheme(){
+  state.tema = state.tema==='dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', state.tema);
+  await saveKey('tema', state.tema);
+  render();
+}
+
+function setTab(t){ state.tab = t; render(); }
+
+// NOVO: conta quantas despesas pendentes ("contas a pagar") já venceram, para
+// avisar no menu antes que o usuário esqueça de pagar um fornecedor.
+function contasAtrasadasCount(){
+  const hoje = todayStr();
+  return state.financeiro.filter(f=>f.tipo==='despesa' && f.status==='pendente' && (f.vencimento||f.data) < hoje).length;
+}
+
+function renderSidebar(){
+  const el = document.getElementById('sidebar');
+  const atrasadas = contasAtrasadasCount();
+  const prontasDelivery = state.pedidos.filter(p=>p.tipo==='Delivery' && p.status==='pronto').length;
+  // CORRIGIDO: a logo era uma imagem base64 enorme (deixava o arquivo pesado à toa).
+  // Trocada por um selo simples usando a classe .badge-dot que já existia no CSS
+  // mas não estava sendo usada.
+  el.innerHTML = `<div class="brand"><span class="badge-dot">✈️</span>Hangar 30</div>` +
+    `<div class="brand-sub">Forno a pedra</div>` +
+    abasVisiveis().map(t => `<div class="nav-item ${state.tab===t.id?'active':''}" onclick="setTab('${t.id}')">
+        <span class="ic">${t.ic}</span><span>${t.label}</span>
+        ${ t.id==='financeiro' && atrasadas>0 ? `<span class="badge badge-danger" style="margin-left:auto;">${atrasadas}</span>` : '' }
+        ${ t.id==='motoboy' && prontasDelivery>0 ? `<span class="badge badge-ok" style="margin-left:auto;">${prontasDelivery}</span>` : '' }
+      </div>`).join('') +
+    `<div class="sidebar-foot">
+        <div class="theme-toggle" onclick="toggleTheme()">
+          <span>${state.tema==='dark'?'Modo escuro':'Modo claro'}</span>
+          <span class="switch"><span class="knob"></span></span>
+        </div>
+     </div>`;
+}
+
+function render(){
+  if(state.papel==='motoboy') state.tab = 'motoboy';
+  renderSidebar();
+  const view = document.getElementById('view');
+  const title = document.getElementById('topbar-title');
+  const sub = document.getElementById('topbar-sub');
+  const action = document.getElementById('topbar-action');
+  action.innerHTML = '';
+  renderUsuario();
+  if(state.loading){ view.innerHTML = '<div class="empty">Carregando...</div>'; return; }
+
+  if(state.tab==='dashboard'){
+    title.textContent='Painel'; sub.textContent = new Date().toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long'});
+    renderDashboard(view);
+  } else if(state.tab==='pedidos'){
+    title.textContent='Pedidos'; sub.textContent = `${state.pedidos.length} pedido(s) registrados`;
+    action.innerHTML = `<button class="btn btn-primary" onclick="openPedidoModal()">+ Novo pedido</button>`;
+    renderPedidos(view);
+  } else if(state.tab==='motoboy'){
+    title.textContent='Motoboy'; sub.textContent = 'Entregas prontas e melhor rota';
+    action.innerHTML = state.papel==='dono' ? `<button class="btn btn-ghost" onclick="configMotoboyModal()">⚙ Dados da loja / motoboy</button>` : '';
+    renderMotoboy(view);
+  } else if(state.tab==='caixa'){
+    title.textContent='Caixa'; sub.textContent = 'Controle de caixa do dia';
+    renderCaixa(view);
+  } else if(state.tab==='estoque'){
+    title.textContent='Estoque'; sub.textContent = `${state.estoque.length} ingrediente(s)`;
+    action.innerHTML = `<button class="btn btn-primary" onclick="openEstoqueModal()">+ Novo item</button>`;
+    renderEstoque(view);
+  } else if(state.tab==='financeiro'){
+    title.textContent='Financeiro'; sub.textContent = 'Receitas e despesas';
+    action.innerHTML = `<button class="btn btn-primary" onclick="openFinanceiroModal()">+ Lançamento</button>`;
+    renderFinanceiro(view);
+  } else if(state.tab==='cardapio'){
+    title.textContent='Cardápio'; sub.textContent = `${state.cardapio.length} item(ns) · custo estimado por ficha técnica`;
+    action.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="openPizzaModal()">+ Nova pizza</button>
+      <button class="btn btn-success" onclick="openBebidaModal()">+ Nova bebida</button></div>`;
+    renderCardapio(view);
+  }
+}
+
+/* ---------- CUSTO / MARGEM ---------- */
+function custoIngredientesPizza(pizza, tamanho){
+  if(!pizza.ingredientes || pizza.ingredientes.length===0) return null;
+  const mult = SIZE_MULT[tamanho] || 1;
+  let total = 0;
+  for(const ing of pizza.ingredientes){
+    const est = state.estoque.find(e=>e.id===ing.estoqueId);
+    if(!est) continue;
+    total += Number(ing.quantidade) * mult * Number(est.custoUnitario||0);
+  }
+  return total;
+}
+function breakdownIngredientesPizza(pizza, tamanho){
+  if(!pizza.ingredientes || pizza.ingredientes.length===0) return [];
+  const mult = SIZE_MULT[tamanho] || 1;
+  return pizza.ingredientes.map(ing=>{
+    const est = state.estoque.find(e=>e.id===ing.estoqueId);
+    const qtd = Number(ing.quantidade) * mult;
+    const custo = est ? qtd * Number(est.custoUnitario||0) : 0;
+    return { estoqueId: ing.estoqueId, nome: est ? est.nome : '(removido)', unidade: est ? est.unidade : '', quantidade: qtd, custo };
+  });
+}
+
+// NOVO — planejamento: com o estoque de hoje, quantas pizzas desse tamanho dá
+// pra fazer? É sempre limitado pelo ingrediente que vai acabar primeiro.
+function producaoPossivel(pizza, tamanho){
+  const breakdown = breakdownIngredientesPizza(pizza, tamanho);
+  if(breakdown.length===0) return null;
+  let min = Infinity, limitante = null;
+  breakdown.forEach(b=>{
+    if(b.quantidade<=0) return;
+    const est = state.estoque.find(e=>e.id===b.estoqueId);
+    const disponivel = est ? Number(est.quantidade) : 0;
+    const dá = Math.floor(disponivel / b.quantidade);
+    if(dá < min){ min = dá; limitante = b.nome; }
+  });
+  return { qtd: min===Infinity ? 0 : Math.max(0,min), limitante };
+}
+
+// NOVO — planejamento/vendas: quantas unidades dessa pizza já foram vendidas
+// (entregues) este mês e no total, para acompanhar o desempenho de cada sabor.
+function vendasPorPizza(pizzaId){
+  const mes = monthStr();
+  let mesQtd = 0, totalQtd = 0;
+  state.pedidos.filter(p=>p.status==='entregue').forEach(p=>{
+    const noMes = mesLocalDe(p.criadoEm)===mes;
+    p.itens.filter(i=>i.pizzaId===pizzaId).forEach(i=>{
+      totalQtd += Number(i.qtd);
+      if(noMes) mesQtd += Number(i.qtd);
+    });
+  });
+  return { mesQtd, totalQtd };
+}
+
+/* ---------- DASHBOARD ---------- */
+function renderDashboard(view){
+  const mes = monthStr();
+  const financeiroMes = state.financeiro.filter(f=>f.data.startsWith(mes));
+  const receitasMes = financeiroMes.filter(f=>f.tipo==='receita').reduce((s,f)=>s+Number(f.valor),0);
+  // CORRIGIDO: despesas de "compra de ingredientes" ficam de fora daqui, porque esse
+  // custo já é contado automaticamente pelo CMV quando a pizza é vendida. Se fossem
+  // somadas aqui também, o custo do ingrediente entraria duas vezes no cálculo.
+  // NOVO: contas marcadas como "pendente" (a pagar) ainda não contam aqui — só
+  // entram nos totais quando forem marcadas como pagas em Financeiro > Contas a pagar.
+  const despesasMes = financeiroMes.filter(f=>f.tipo==='despesa' && f.status!=='pendente' && (f.categoria||'outra')!=='ingrediente').reduce((s,f)=>s+Number(f.valor),0);
+  const comprasEstoqueMes = financeiroMes.filter(f=>f.tipo==='despesa' && f.status!=='pendente' && f.categoria==='ingrediente').reduce((s,f)=>s+Number(f.valor),0);
+  // CORRIGIDO: usa o mês local do pedido (mesLocalDe) em vez de comparar o prefixo
+  // do timestamp UTC direto — perto da meia-noite isso podia jogar um pedido para
+  // o mês/dia errado no painel.
+  const entreguesMes = state.pedidos.filter(p=>p.status==='entregue' && mesLocalDe(p.criadoEm)===mes);
+  const entreguesAll = state.pedidos.filter(p=>p.status==='entregue');
+
+  // bebidas têm categoria 'bebida' no item do pedido; tudo o mais conta como pizza
+  const ehPizza = i => i.categoria !== 'bebida';
+  const pizzasVendidasMes = entreguesMes.reduce((s,p)=>s+p.itens.filter(ehPizza).reduce((a,i)=>a+Number(i.qtd),0),0);
+  const cmvMes = entreguesMes.reduce((s,p)=>{
+    return s + p.itens.reduce((a,i)=>{
+      const pizza = state.cardapio.find(c=>c.id===i.pizzaId);
+      const c = pizza ? custoIngredientesPizza(pizza, i.tamanho) : 0;
+      return a + (c||0)*Number(i.qtd);
+    },0);
+  },0);
+  const custosTotais = despesasMes + cmvMes;
+  const lucroLiquido = receitasMes - despesasMes - cmvMes;
+  const margemLucro = receitasMes>0 ? (lucroLiquido/receitasMes*100) : 0;
+  const ticketMedio = entreguesMes.length>0 ? entreguesMes.reduce((s,p)=>s+p.total,0)/entreguesMes.length : 0;
+  const estoqueBaixo = state.estoque.filter(i=>Number(i.quantidade) <= Number(i.minimo));
+
+  const saborContagem = {};
+  entreguesAll.forEach(p=>p.itens.filter(ehPizza).forEach(i=>{ saborContagem[i.nome] = (saborContagem[i.nome]||0) + Number(i.qtd); }));
+  const saboresOrdenados = Object.entries(saborContagem).sort((a,b)=>b[1]-a[1]);
+  const saborTop = saboresOrdenados.length ? saboresOrdenados[0][0] : '—';
+
+  const semDados = state.pedidos.length===0 && state.financeiro.length===0;
+
+  view.innerHTML = `
+    <div class="grid grid-4">
+      <div class="card stat-card"><div class="label">Faturamento do mês</div><div class="value success">${fmtMoney(receitasMes)}</div></div>
+      <div class="card stat-card"><div class="label">Pizzas vendidas (mês)</div><div class="value brand">${pizzasVendidasMes}</div></div>
+      <div class="card stat-card"><div class="label">Ticket médio</div><div class="value brand">${fmtMoney(ticketMedio)}</div></div>
+      <div class="card stat-card"><div class="label">Margem de lucro</div><div class="value ${margemLucro>=0?'success':'danger'}">${margemLucro.toFixed(1)}%</div></div>
+    </div>
+
+    <div class="grid grid-4" style="margin-top:14px;">
+      <div class="card stat-card"><div class="label">Lucro líquido (mês)</div><div class="value ${lucroLiquido>=0?'success':'danger'}">${fmtMoney(lucroLiquido)}</div></div>
+      <div class="card stat-card"><div class="label">Custos (mês)</div><div class="value danger">${fmtMoney(custosTotais)}</div></div>
+      <div class="card stat-card"><div class="label">Estoque baixo</div><div class="value warning">${estoqueBaixo.length}</div></div>
+      <div class="card stat-card"><div class="label">Sabor mais vendido</div><div class="value" style="font-size:18px;">${saborTop}</div></div>
+    </div>
+
+    ${ comprasEstoqueMes>0 ? `<div class="card" style="margin-top:14px;font-size:13px;color:var(--text-dim);">
+      Compras de estoque lançadas este mês: <b style="color:var(--text)">${fmtMoney(comprasEstoqueMes)}</b> —
+      não entram no lucro líquido acima porque o custo do ingrediente já é calculado automaticamente (CMV) quando a pizza é vendida.
+    </div>` : '' }
+
+    ${ (()=>{
+      const pendentes = state.financeiro.filter(f=>f.tipo==='despesa' && f.status==='pendente');
+      if(pendentes.length===0) return '';
+      const totalPendente = pendentes.reduce((s,f)=>s+Number(f.valor),0);
+      const atrasadas = contasAtrasadasCount();
+      return `<div class="card" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:13px;">Contas a pagar em aberto: <b>${fmtMoney(totalPendente)}</b> (${pendentes.length})
+          ${ atrasadas>0 ? `<span class="badge badge-danger" style="margin-left:6px;">${atrasadas} atrasada(s)</span>` : '' }
+        </span>
+        <button class="btn btn-ghost btn-sm" onclick="setTab('financeiro'); financeiroView='contas'; render();">Ver contas a pagar</button>
+      </div>`;
+    })() }
+
+    ${ semDados ? `<div class="section-title">Gráficos</div><div class="empty">Ainda sem dados suficientes para os gráficos. Registre pedidos e lançamentos para vê-los aqui.</div>` : `
+    <div class="grid grid-2" style="margin-top:24px;">
+      <div class="chart-card"><div class="chart-title">Faturamento por dia (mês atual)</div><div class="chart-wrap"><canvas id="chart-faturamento"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Sabores mais vendidos (total)</div><div class="chart-wrap"><canvas id="chart-sabores"></canvas></div></div>
+    </div>`}
+
+    ${ estoqueBaixo.length>0 ? `
+      <div class="section-title">Estoque baixo</div>
+      <div class="grid grid-2">` + estoqueBaixo.map(i=>`
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>${i.nome}</span><span class="badge badge-low">${i.quantidade} ${i.unidade}</span>
+        </div>`).join('') + `</div>` : '' }
+  `;
+
+  if(!semDados){ renderCharts(mes, financeiroMes, saboresOrdenados); }
+}
+
+function renderCharts(mes, financeiroMes, saboresOrdenados){
+  if(!window.Chart) return;
+  const brand = cssVar('--brand'), text = cssVar('--text-dim'), line = cssVar('--line'), success = cssVar('--success');
+
+  const [y,m] = mes.split('-').map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const porDia = Array(daysInMonth).fill(0);
+  financeiroMes.filter(f=>f.tipo==='receita').forEach(f=>{ const d = Number(f.data.slice(8,10)); if(d>=1 && d<=daysInMonth) porDia[d-1]+=Number(f.valor); });
+
+  if(charts.fat) charts.fat.destroy();
+  const ctx1 = document.getElementById('chart-faturamento');
+  if(ctx1){
+    charts.fat = new Chart(ctx1, {
+      type:'line',
+      data:{ labels: Array.from({length:daysInMonth},(_,i)=>i+1),
+        datasets:[{ data: porDia, borderColor: brand, backgroundColor: brand+'33', fill:true, tension:.3, pointRadius:0 }] },
+      options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+        scales:{ x:{ grid:{display:false}, ticks:{color:text, font:{size:10}} }, y:{ grid:{color:line}, ticks:{color:text, font:{size:10}} } } }
+    });
+  }
+
+  if(charts.sab) charts.sab.destroy();
+  const ctx2 = document.getElementById('chart-sabores');
+  if(ctx2){
+    const top = saboresOrdenados.slice(0,5);
+    charts.sab = new Chart(ctx2, {
+      type:'bar',
+      data:{ labels: top.map(s=>s[0]), datasets:[{ data: top.map(s=>s[1]), backgroundColor: success, borderRadius:5 }] },
+      options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+        scales:{ x:{ grid:{color:line}, ticks:{color:text, font:{size:10}} }, y:{ grid:{display:false}, ticks:{color:text, font:{size:11}} } } }
+    });
+  }
+}
+
+/* ---------- PEDIDOS ---------- */
+function renderPedidos(view){
+  if(state.pedidos.length===0){
+    view.innerHTML = `<div class="empty">Nenhum pedido ainda.<br><button class="btn btn-primary" onclick="openPedidoModal()">+ Criar primeiro pedido</button></div>`;
+    return;
+  }
+  view.innerHTML = `<div class="board">` + STATUS.map(col=>{
+    const items = state.pedidos.filter(p=>p.status===col.id).sort((a,b)=>b.criadoEm.localeCompare(a.criadoEm));
+    return `<div class="col">
+      <div class="col-head"><span class="name">${col.label}</span><span class="count">${items.length}</span></div>
+      ${items.map(p=>renderTicket(p, col.id)).join('')}
+    </div>`;
+  }).join('') + `</div>`;
+}
+// rótulo de um item do pedido: pizza mostra o tamanho, bebida não
+function rotuloItem(i){
+  return i.categoria==='bebida' ? `${i.qtd}x ${esc(i.nome)}` : `${i.qtd}x ${esc(i.nome)} (${i.tamanho})`;
+}
+
+function renderTicket(p, colId){
+  const idx = STATUS.findIndex(s=>s.id===colId);
+  const next = STATUS[idx+1];
+  const itensTxt = p.itens.map(rotuloItem).join('<br>');
+  return `<div class="ticket">
+    <span class="cupom-num">Cupom ${fmtCupom(p.numero)}</span>
+    <div class="cliente">${esc(p.cliente)}</div>
+    <div class="tipo">${esc(p.tipo)} · ${esc(p.pagamento)}</div>
+    <div class="itens">${itensTxt}</div>
+    ${ p.tipo==='Delivery' && p.endereco ? `<div style="font-size:11.5px;color:#7A6E52;">📍 ${esc(p.endereco)}${p.bairro?' — '+esc(p.bairro):''}</div>` : '' }
+    <div class="total">${fmtMoney(p.total)}</div>
+    <div class="actions">
+      ${next ? `<button class="tk-btn tk-next" onclick="avancarPedido('${p.id}')">→ ${next.label}</button>` : `<span style="font-size:11px;color:#7A6E52;flex:1;align-self:center;">✔ concluído</span>`}
+      <button class="tk-btn tk-print" title="Ver / imprimir cupom" onclick="showCupom('${p.id}')">🧾 Cupom</button>
+      <button class="tk-btn tk-del" title="Excluir pedido" onclick="excluirPedido('${p.id}')">✕</button>
+    </div>
+  </div>`;
+}
+
+// NOVO: registra uma movimentação no histórico de estoque (usado para o
+// relatório de "Saídas" — controle de estoque conjugado com o sistema de venda).
+function registrarMovimentoEstoque(tipo, ingredienteNome, unidade, quantidade, motivo){
+  state.movimentosEstoque.unshift({
+    id: uid(), data: todayStr(),
+    hora: new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),
+    tipo, ingredienteNome, unidade, quantidade: Number(quantidade.toFixed(3)), motivo
+  });
+  // mantém o histórico em um tamanho razoável
+  if(state.movimentosEstoque.length > 500) state.movimentosEstoque.length = 500;
+}
+
+// CORRIGIDO: agora devolve a lista de ingredientes que ficaram negativos, para
+// avisar o usuário em vez de deixar o estoque virar número negativo em silêncio.
+// NOVO: também registra cada baixa no histórico de movimentações, identificando
+// a pizza e o cliente do pedido que gerou o consumo.
+function baixarEstoquePedido(pedido){
+  const negativos = [];
+  pedido.itens.forEach(item=>{
+    const pizza = state.cardapio.find(c=>c.id===item.pizzaId);
+    if(!pizza || !pizza.ingredientes || pizza.ingredientes.length===0) return;
+    const breakdown = breakdownIngredientesPizza(pizza, item.tamanho);
+    breakdown.forEach(b=>{
+      const est = state.estoque.find(e=>e.id===b.estoqueId);
+      if(est){
+        const qtdTotal = b.quantidade * item.qtd;
+        est.quantidade = Number((Number(est.quantidade) - qtdTotal).toFixed(3));
+        registrarMovimentoEstoque('saida', est.nome, est.unidade, qtdTotal, `Venda: ${item.qtd}x ${pizza.nome} (${item.tamanho}) — ${pedido.cliente}`);
+        if(est.quantidade < 0 && !negativos.includes(est.nome)) negativos.push(est.nome);
+      }
+    });
+  });
+  return negativos;
+}
+
+// NOVO: operação inversa de baixarEstoquePedido, usada quando um pedido já
+// entregue é excluído (para devolver os ingredientes ao estoque, com registro
+// no histórico de movimentações).
+function restaurarEstoquePedido(pedido){
+  pedido.itens.forEach(item=>{
+    const pizza = state.cardapio.find(c=>c.id===item.pizzaId);
+    if(!pizza || !pizza.ingredientes || pizza.ingredientes.length===0) return;
+    const breakdown = breakdownIngredientesPizza(pizza, item.tamanho);
+    breakdown.forEach(b=>{
+      const est = state.estoque.find(e=>e.id===b.estoqueId);
+      if(est){
+        const qtdTotal = b.quantidade * item.qtd;
+        est.quantidade = Number((Number(est.quantidade) + qtdTotal).toFixed(3));
+        registrarMovimentoEstoque('entrada', est.nome, est.unidade, qtdTotal, `Estorno: pedido de ${pedido.cliente} excluído`);
+      }
+    });
+  });
+}
+
+// Lança a venda (receita + baixa de estoque). O banco garante que isso aconteça UMA vez só,
+// mesmo com dois aparelhos abertos. Devolve true se foi esta chamada que lançou.
+async function lancarEntrega(p){
+  if(p.lancado) return false;
+  const { data: reivindicou, error } = await sb.rpc('reivindicar_lancamento', { p_id: p.id });
+  if(error) throw error;
+  p.lancado = true;
+  p.financeiroId = 'fin_' + p.id;
+  if(!reivindicou) return false; // outro aparelho já lançou esta venda
+  const quando = p.entregueEm ? new Date(p.entregueEm) : new Date();
+  state.financeiro.push({ id:p.financeiroId, tipo:'receita', categoria:null, descricao:`Pedido — ${p.cliente}`, valor:p.total,
+    data: dataLocalDe(quando), formaPagamento: p.pagamento, ts: quando.toISOString(), status:'pago' });
+  await saveKey('financeiro', state.financeiro);
+  const avisos = baixarEstoquePedido(p);
+  await saveKey('estoque', state.estoque);
+  await saveKey('movimentosEstoque', state.movimentosEstoque);
+  if(avisos.length){
+    toast('Atenção: o estoque ficou negativo para: ' + avisos.join(', ') + '. Ajuste as quantidades em Estoque.', 'aviso', 9000);
+  }
+  return true;
+}
+
+async function avancarPedido(id){
+  const p = state.pedidos.find(p=>p.id===id);
+  if(!p) return;
+  const idx = STATUS.findIndex(s=>s.id===p.status);
+  if(idx >= STATUS.length-1) return;
+  const anterior = p.status;
+  salvando++;
+  try{
+    p.status = STATUS[idx+1].id;
+    if(p.status==='entregue' && !p.lancado){
+      p.entregueEm = new Date().toISOString();
+      await lancarEntrega(p);
+    }
+    await saveKey('pedidos', state.pedidos);
+  }catch(e){
+    console.error(e);
+    p.status = anterior; delete p.entregueEm;
+    toast('Não consegui concluir esta etapa. Confira a internet e tente de novo.','erro',8000);
+  }finally{ salvando--; }
+  render();
+}
+
+// CORRIGIDO: excluir um pedido que já tinha sido "Entregue" deixava a receita
+// solta no Financeiro e não devolvia os ingredientes ao estoque. Agora, ao
+// excluir um pedido já lançado, o app reverte os dois efeitos. Também passou a
+// pedir confirmação antes de excluir.
+function excluirPedido(id){
+  const p = state.pedidos.find(p=>p.id===id);
+  if(!p) return;
+  const msg = p.lancado
+    ? `O pedido <b>${fmtCupom(p.numero)}</b> já foi entregue: excluir vai remover a receita lançada no Financeiro e devolver os ingredientes ao Estoque. Confirma?`
+    : `Excluir o pedido <b>${fmtCupom(p.numero)}</b> de ${esc(p.cliente)}?`;
+  askConfirm(msg, async ()=>{
+    const p = state.pedidos.find(x=>x.id===id); if(!p) return;
+    if(p.lancado){
+      if(p.financeiroId){
+        state.financeiro = state.financeiro.filter(f=>f.id!==p.financeiroId);
+        await saveKey('financeiro', state.financeiro);
+      }
+      restaurarEstoquePedido(p);
+      await saveKey('estoque', state.estoque);
+      await saveKey('movimentosEstoque', state.movimentosEstoque);
+    }
+    state.pedidos = state.pedidos.filter(x=>x.id!==id);
+    await saveKey('pedidos', state.pedidos);
+    render();
+    toast('Pedido excluído.', 'ok');
+  }, {title:'Excluir pedido'});
+}
+
+/* ---------- CUPOM / IMPRESSÃO ---------- */
+// Monta o HTML do cupom. modo 'cupom' = via do cliente (com preços); 'cozinha' = comanda
+// com itens grandes e sem preços.
+function htmlCupom(p, modo){
+  const d = new Date(p.criadoEm);
+  const hora = d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const dataHora = d.toLocaleDateString('pt-BR') + ' ' + hora;
+  if(modo==='cozinha'){
+    return `<div class="pc-header">HANGAR 30</div>
+      <div class="pc-sub">COMANDA DA COZINHA</div>
+      <div class="pc-num">Cupom ${fmtCupom(p.numero)}</div>
+      <div class="pc-line"></div>
+      <div class="pc-row"><span>Cliente:</span><b>${esc(p.cliente)}</b></div>
+      <div class="pc-row"><span>Tipo:</span><b>${esc(p.tipo)}</b></div>
+      <div class="pc-row"><span>Horário:</span><b>${hora}</b></div>
+      <div class="pc-line"></div>
+      ${p.itens.map(i=>`<div class="pc-item big"><span class="pc-qtd">${i.qtd}x</span><span>${esc(i.nome)}${i.categoria==='bebida'?'':` <b>(${i.tamanho})</b>`}</span></div>`).join('')}`;
+  }
+  return `<div class="pc-header">HANGAR 30</div>
+    <div class="pc-sub">Cupom não fiscal</div>
+    <div class="pc-num">Cupom ${fmtCupom(p.numero)}</div>
+    <div class="pc-sub">${dataHora}</div>
+    <div class="pc-line"></div>
+    <div class="pc-row"><span>Cliente:</span><b>${esc(p.cliente)}</b></div>
+    <div class="pc-row"><span>Tipo:</span><b>${esc(p.tipo)}</b></div>
+    <div class="pc-row"><span>Pagamento:</span><b>${esc(p.pagamento)}</b></div>
+    ${ p.tipo==='Delivery' && p.endereco ? `<div class="pc-row"><span>Entrega:</span><b style="text-align:right">${esc(p.endereco)}${p.bairro?', '+esc(p.bairro):''}${p.complemento?' ('+esc(p.complemento)+')':''}</b></div>` : '' }
+    ${ p.telefone ? `<div class="pc-row"><span>Telefone:</span><b>${esc(p.telefone)}</b></div>` : '' }
+    <div class="pc-line"></div>
+    ${p.itens.map(i=>`<div class="pc-item"><span>${rotuloItem(i)}</span><span>${fmtMoney(i.precoUnit*i.qtd)}</span></div>`).join('')}
+    <div class="pc-line"></div>
+    <div class="pc-row pc-total"><span>TOTAL</span><b>${fmtMoney(p.total)}</b></div>
+    ${ p.valorRecebido ? `<div class="pc-row"><span>Recebido</span><span>${fmtMoney(p.valorRecebido)}</span></div>
+    <div class="pc-row"><span>Troco</span><span>${fmtMoney(p.troco||0)}</span></div>` : '' }
+    <div class="pc-line"></div>
+    <div class="pc-foot">Obrigado pela preferência!</div>`;
+}
+
+// Mostra o cupom na tela, com os botões de impressão
+function showCupom(id){
+  const p = state.pedidos.find(x=>x.id===id);
+  if(!p) return;
+  showModal(`<h2>Cupom ${fmtCupom(p.numero)}</h2>
+    <div class="cupom-paper">${htmlCupom(p,'cupom')}</div>
+    <div class="modal-actions" style="flex-wrap:wrap;">
+      <button class="btn btn-ghost" onclick="closeModal()">Fechar</button>
+      <button class="btn btn-warning" onclick="imprimirCupom('${p.id}','cozinha')">🍳 Comanda cozinha</button>
+      <button class="btn btn-success" onclick="imprimirCupom('${p.id}','cupom')">🖨 Imprimir cupom</button>
+    </div>`);
+}
+function imprimirCupom(id, modo){
+  const p = state.pedidos.find(x=>x.id===id);
+  if(!p) return;
+  document.getElementById('print-area').innerHTML = htmlCupom(p, modo);
+  try{ window.print(); }
+  catch(e){ toast('Este navegador bloqueou a impressão. O cupom continua visível na tela.','erro'); }
+}
+
+
+/* ---------- NOVO PEDIDO ---------- */
+let novoPedidoItens = [];
+function totalNovoPedido(){ return novoPedidoItens.reduce((s,i)=>s+i.precoUnit*i.qtd,0); }
+
+function openPedidoModal(){
+  if(state.cardapio.length===0){ toast('Cadastre pelo menos uma pizza no Cardápio antes de criar um pedido.','aviso'); setTab('cardapio'); return; }
+  novoPedidoItens = [];
+  const pizzas = state.cardapio.filter(p=>(p.categoria||'pizza')==='pizza');
+  const bebidas = state.cardapio.filter(p=>p.categoria==='bebida');
+  const grupo = (nome, lista) => lista.length ? `<optgroup label="${nome}">${lista.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</optgroup>` : '';
+  showModal(`
+    <h2>Novo pedido</h2>
+    <div class="field"><label>Cliente</label><input id="f-cliente" placeholder="Nome do cliente"></div>
+    <div class="field-row">
+      <div class="field"><label>Tipo</label><select id="f-tipo" onchange="atualizarEntrega()"><option>Delivery</option><option>Retirada</option><option>Local</option></select></div>
+      <div class="field"><label>Pagamento</label><select id="f-pagamento" onchange="atualizarTroco()"><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></div>
+    </div>
+    <div id="entrega-wrap">
+      <div class="field-row">
+        <div class="field" style="flex:2"><label>Endereço (rua e número)</label><input id="f-endereco" placeholder="Ex: Rua das Flores, 123"></div>
+        <div class="field"><label>Bairro</label><input id="f-bairro"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Telefone</label><input id="f-telefone" type="tel" placeholder="(00) 90000-0000"></div>
+        <div class="field"><label>Complemento / referência</label><input id="f-compl" placeholder="Apto, portão, ponto de referência"></div>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field" style="flex:2"><label>Item</label><select id="f-pizza" onchange="atualizarTamanhoPedido()">${grupo('Pizzas',pizzas)}${grupo('Bebidas',bebidas)}</select></div>
+      <div class="field"><label>Tamanho</label><select id="f-tamanho"></select></div>
+      <div class="field" style="flex:0 0 60px"><label>Qtd</label><input id="f-qtd" type="number" min="1" value="1"></div>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="adicionarItemPedido()">+ Adicionar item</button>
+    <div id="itens-lista" style="margin-top:10px;"></div>
+    <div id="troco-wrap" class="field-row" style="display:none;margin-top:10px;">
+      <div class="field"><label>Valor recebido (R$)</label><input id="f-recebido" type="number" step="0.01" oninput="atualizarTroco()"></div>
+      <div class="field"><label>Troco</label><div id="troco-valor" class="mono" style="padding:9px 0;font-size:16px;">—</div></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarPedido()">Criar pedido e gerar cupom</button>
+    </div>
+  `);
+  atualizarTamanhoPedido();
+  atualizarEntrega();
+}
+// campos de endereço só aparecem para Delivery
+function atualizarEntrega(){
+  const t = document.getElementById('f-tipo'); const w = document.getElementById('entrega-wrap');
+  if(t && w) w.style.display = t.value==='Delivery' ? 'block' : 'none';
+}
+// bebida não tem tamanho: o campo vira "Un." e fica travado
+function atualizarTamanhoPedido(){
+  const sel = document.getElementById('f-pizza'); const tam = document.getElementById('f-tamanho');
+  if(!sel || !tam) return;
+  const item = state.cardapio.find(p=>p.id===sel.value);
+  if(item && item.categoria==='bebida'){ tam.innerHTML = '<option value="U">Un.</option>'; tam.disabled = true; }
+  else { tam.innerHTML = '<option value="P">P</option><option value="M" selected>M</option><option value="G">G</option>'; tam.disabled = false; }
+}
+// mostra o campo de troco só quando o pagamento é em dinheiro
+function atualizarTroco(){
+  const pag = document.getElementById('f-pagamento'); const wrap = document.getElementById('troco-wrap');
+  if(!pag || !wrap) return;
+  wrap.style.display = pag.value==='Dinheiro' ? 'flex' : 'none';
+  const rec = Number(document.getElementById('f-recebido').value||0);
+  const troco = rec - totalNovoPedido();
+  const el = document.getElementById('troco-valor');
+  if(rec>0 && troco>=0){ el.textContent = fmtMoney(troco); el.style.color = 'var(--success)'; }
+  else if(rec>0){ el.textContent = 'faltam ' + fmtMoney(-troco); el.style.color = 'var(--danger)'; }
+  else { el.textContent = '—'; el.style.color = 'var(--text-dim)'; }
+}
+function precoPizza(pizzaId, tamanho){ const p = state.cardapio.find(x=>x.id===pizzaId); return p ? Number(p.precos[tamanho]||0) : 0; }
+function adicionarItemPedido(){
+  const pizzaId = document.getElementById('f-pizza').value;
+  const tamanho = document.getElementById('f-tamanho').value;
+  const qtd = Math.max(1, Number(document.getElementById('f-qtd').value||1));
+  const pizza = state.cardapio.find(p=>p.id===pizzaId);
+  if(!pizza){ toast('Escolha um item.','erro'); return; }
+  novoPedidoItens.push({ pizzaId, nome:pizza.nome, categoria: pizza.categoria||'pizza', tamanho, qtd, precoUnit: precoPizza(pizzaId,tamanho) });
+  renderItensLista();
+}
+function renderItensLista(){
+  const el = document.getElementById('itens-lista'); if(!el) return;
+  const total = totalNovoPedido();
+  el.innerHTML = novoPedidoItens.map((i,idx)=>`
+    <div class="item-line"><span>${rotuloItem(i)}</span><span class="mono">${fmtMoney(i.precoUnit*i.qtd)}</span>
+    <button class="icon-btn del" onclick="removerItemPedido(${idx})">✕</button></div>`).join('') +
+    (novoPedidoItens.length ? `<div class="itens-somados">Total: ${fmtMoney(total)}</div>` : '');
+  atualizarTroco();
+}
+function removerItemPedido(idx){ novoPedidoItens.splice(idx,1); renderItensLista(); }
+
+async function salvarPedido(){
+  const cliente = document.getElementById('f-cliente').value.trim();
+  if(!cliente){ toast('Informe o nome do cliente.','erro'); return; }
+  if(novoPedidoItens.length===0){ toast('Adicione ao menos um item ao pedido.','erro'); return; }
+  const total = totalNovoPedido();
+  const pagamento = document.getElementById('f-pagamento').value;
+  let valorRecebido = null, troco = null;
+  if(pagamento==='Dinheiro'){
+    const rec = Number(document.getElementById('f-recebido').value||0);
+    if(rec>0){
+      if(rec < total){ toast('O valor recebido é menor que o total do pedido.','erro'); return; }
+      valorRecebido = rec; troco = Number((rec-total).toFixed(2));
+    }
+  }
+  const tipo = document.getElementById('f-tipo').value;
+  const entrega = { endereco:'', bairro:'', telefone:'', complemento:'' };
+  if(tipo==='Delivery'){
+    entrega.endereco = document.getElementById('f-endereco').value.trim();
+    entrega.bairro = document.getElementById('f-bairro').value.trim();
+    entrega.telefone = document.getElementById('f-telefone').value.trim();
+    entrega.complemento = document.getElementById('f-compl').value.trim();
+    if(!entrega.endereco){ toast('Informe o endereço de entrega.','erro'); return; }
+  }
+  // cada pedido ganha um número de cupom sequencial, gerado pelo banco (nunca repete)
+  let numero;
+  try{ numero = await proximoCupom(); }
+  catch(e){ console.error(e); toast('Não consegui gerar o número do cupom. Confira a internet e tente de novo.','erro',8000); return; }
+  const pedido = { id:uid(), numero, cliente, tipo, pagamento, ...entrega,
+    itens: novoPedidoItens, total, valorRecebido, troco, status:'novo', criadoEm: new Date().toISOString(), lancado:false };
+  state.pedidos.push(pedido);
+  await saveKey('pedidos', state.pedidos);
+  closeModal(); setTab('pedidos');
+  toast('Pedido criado — Cupom ' + fmtCupom(pedido.numero), 'ok');
+  showCupom(pedido.id);
+}
+
+
+/* ---------- ESTOQUE ---------- */
+// NOVO: alterna entre a tabela de itens e o histórico de saídas (movimentações
+// de estoque geradas automaticamente pelas vendas) sem trocar de aba principal.
+function setEstoqueView(v){ estoqueView = v; render(); }
+
+function renderEstoque(view){
+  const tabsHtml = `<div style="display:flex;gap:8px;margin-bottom:14px;">
+      <button class="btn ${estoqueView==='itens'?'btn-primary':'btn-ghost'} btn-sm" onclick="setEstoqueView('itens')">Itens</button>
+      <button class="btn ${estoqueView==='saidas'?'btn-primary':'btn-ghost'} btn-sm" onclick="setEstoqueView('saidas')">Saídas por venda</button>
+    </div>`;
+
+  if(estoqueView==='saidas'){
+    const movs = state.movimentosEstoque || [];
+    if(movs.length===0){
+      view.innerHTML = tabsHtml + `<div class="empty">Nenhuma movimentação registrada ainda. Elas aparecem aqui automaticamente quando um pedido é entregue.</div>`;
+      return;
+    }
+    view.innerHTML = tabsHtml + `<div class="card" style="padding:0;overflow-x:auto;"><table>
+      <tr><th>Data</th><th>Hora</th><th>Ingrediente</th><th>Qtd</th><th>Motivo</th></tr>
+      ${movs.slice(0,200).map(m=>`<tr>
+        <td class="mono">${fmtDate(m.data)}</td>
+        <td class="mono">${m.hora}</td>
+        <td>${esc(m.ingredienteNome)}</td>
+        <td class="mono"><span class="${m.tipo==='saida'?'margin-neg':'margin-pos'}">${m.tipo==='saida'?'-':'+'}${m.quantidade} ${m.unidade}</span></td>
+        <td style="font-size:12.5px;color:var(--text-dim);">${esc(m.motivo)}</td>
+      </tr>`).join('')}
+    </table></div>`;
+    return;
+  }
+
+  if(state.estoque.length===0){
+    view.innerHTML = tabsHtml + `<div class="empty">Nenhum ingrediente cadastrado.<br><button class="btn btn-primary" onclick="openEstoqueModal()">+ Adicionar ingrediente</button></div>`;
+    return;
+  }
+  view.innerHTML = tabsHtml + `<div class="card" style="padding:0;overflow-x:auto;"><table>
+    <tr><th>Ingrediente</th><th>Quantidade</th><th>Mínimo</th><th>Custo/unid.</th><th>Status</th><th></th></tr>
+    ${state.estoque.map(i=>{
+      const low = Number(i.quantidade) <= Number(i.minimo);
+      return `<tr>
+        <td>${esc(i.nome)}</td>
+        <td class="mono">${i.quantidade} ${i.unidade}</td>
+        <td class="mono">${i.minimo} ${i.unidade}</td>
+        <td class="mono">${fmtMoney(i.custoUnitario||0)}</td>
+        <td><span class="badge ${low?'badge-low':'badge-ok'}">${low?'Baixo':'Ok'}</span></td>
+        <td class="row-actions">
+          <button class="icon-btn edit" title="Ajustar" onclick="ajustarEstoque('${i.id}')">✎</button>
+          <button class="icon-btn del" title="Excluir" onclick="excluirEstoque('${i.id}')">✕</button>
+        </td>
+      </tr>`;
+    }).join('')}
+  </table></div>`;
+}
+function openEstoqueModal(){
+  showModal(`
+    <h2>Novo ingrediente</h2>
+    <div class="field"><label>Nome</label><input id="f-nome" placeholder="Ex: Mussarela"></div>
+    <div class="field-row">
+      <div class="field"><label>Quantidade</label><input id="f-qtd" type="number" step="0.01" value="0"></div>
+      <div class="field"><label>Unidade</label><select id="f-unidade"><option>kg</option><option>g</option><option>L</option><option>ml</option><option>un</option></select></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Estoque mínimo (alerta)</label><input id="f-minimo" type="number" step="0.01" value="0"></div>
+      <div class="field"><label>Custo por unidade (R$)</label><input id="f-custo" type="number" step="0.01" value="0"></div>
+    </div>
+    <div class="hint">O custo por unidade é usado para calcular o custo estimado de cada pizza no Cardápio.</div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarEstoque()">Salvar</button>
+    </div>
+  `);
+}
+async function salvarEstoque(){
+  const nome = document.getElementById('f-nome').value.trim();
+  if(!nome){ toast('Informe o nome do ingrediente.','erro'); return; }
+  state.estoque.push({ id:uid(), nome, quantidade:Number(document.getElementById('f-qtd').value||0),
+    unidade:document.getElementById('f-unidade').value, minimo:Number(document.getElementById('f-minimo').value||0),
+    custoUnitario:Number(document.getElementById('f-custo').value||0) });
+  await saveKey('estoque', state.estoque);
+  closeModal(); render();
+}
+function ajustarEstoque(id){
+  const item = state.estoque.find(i=>i.id===id);
+  showModal(`
+    <h2>Ajustar ${esc(item.nome)}</h2>
+    <div class="field-row">
+      <div class="field"><label>Quantidade atual (${item.unidade})</label><input id="f-qtd" type="number" step="0.01" value="${item.quantidade}"></div>
+      <div class="field"><label>Estoque mínimo</label><input id="f-minimo" type="number" step="0.01" value="${item.minimo}"></div>
+    </div>
+    <div class="field"><label>Custo por unidade (R$)</label><input id="f-custo" type="number" step="0.01" value="${item.custoUnitario||0}"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarAjusteEstoque('${id}')">Salvar</button>
+    </div>
+  `);
+}
+async function salvarAjusteEstoque(id){
+  const item = state.estoque.find(i=>i.id===id);
+  item.quantidade = Number(document.getElementById('f-qtd').value||0);
+  item.minimo = Number(document.getElementById('f-minimo').value||0);
+  item.custoUnitario = Number(document.getElementById('f-custo').value||0);
+  await saveKey('estoque', state.estoque);
+  closeModal(); render();
+}
+
+// CORRIGIDO: agora pede confirmação e, se o ingrediente estiver em uso na ficha
+// técnica de alguma pizza, avisa quais pizzas serão afetadas antes de excluir.
+function excluirEstoque(id){
+  const item = state.estoque.find(i=>i.id===id);
+  if(!item) return;
+  const usadoEm = state.cardapio.filter(p=>p.ingredientes && p.ingredientes.some(ing=>ing.estoqueId===id)).map(p=>esc(p.nome));
+  const msg = usadoEm.length
+    ? `<b>${esc(item.nome)}</b> está na ficha técnica de: ${usadoEm.join(', ')}. Se excluir, o custo desse ingrediente vai sumir do cálculo desses itens. Continuar?`
+    : `Excluir <b>${esc(item.nome)}</b> do estoque?`;
+  askConfirm(msg, async ()=>{
+    state.estoque = state.estoque.filter(i=>i.id!==id);
+    await saveKey('estoque', state.estoque);
+    render();
+  }, {title:'Excluir ingrediente'});
+}
+
+/* ---------- FINANCEIRO ---------- */
+function setFinanceiroView(v){ financeiroView = v; render(); }
+
+function financeiroTabsHtml(){
+  const pend = state.financeiro.filter(f=>f.tipo==='despesa' && f.status==='pendente').length;
+  return `<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+    <button class="btn ${financeiroView==='lancamentos'?'btn-primary':'btn-ghost'} btn-sm" onclick="setFinanceiroView('lancamentos')">Lançamentos</button>
+    <button class="btn ${financeiroView==='contas'?'btn-primary':'btn-ghost'} btn-sm" onclick="setFinanceiroView('contas')">Contas a pagar${pend?` (${pend})`:''}</button>
+  </div>`;
+}
+
+// nomes de fornecedores/serviços já usados, para sugerir ao lançar uma nova conta
+function fornecedoresConhecidos(){
+  const nomes = new Set();
+  state.financeiro.forEach(f=>{ if(f.fornecedor) nomes.add(f.fornecedor); });
+  return Array.from(nomes).sort();
+}
+
+function renderFinanceiro(view){
+  if(financeiroView==='contas'){ renderContasAPagar(view); return; }
+  // só entra nos totais o que realmente foi recebido/pago (contas pendentes ficam de fora)
+  const ativos = state.financeiro.filter(f=>f.status!=='pendente');
+  const receitas = ativos.filter(f=>f.tipo==='receita').reduce((s,f)=>s+Number(f.valor),0);
+  const despesasOutras = ativos.filter(f=>f.tipo==='despesa' && (f.categoria||'outra')!=='ingrediente').reduce((s,f)=>s+Number(f.valor),0);
+  const comprasIngredientes = ativos.filter(f=>f.tipo==='despesa' && f.categoria==='ingrediente').reduce((s,f)=>s+Number(f.valor),0);
+  const saldo = receitas - despesasOutras - comprasIngredientes;
+  let body = financeiroTabsHtml() + `<div class="grid grid-4">
+      <div class="card stat-card"><div class="label">Receitas</div><div class="value success">${fmtMoney(receitas)}</div></div>
+      <div class="card stat-card"><div class="label">Despesas operacionais</div><div class="value danger">${fmtMoney(despesasOutras)}</div></div>
+      <div class="card stat-card"><div class="label">Compras de estoque</div><div class="value warning">${fmtMoney(comprasIngredientes)}</div></div>
+      <div class="card stat-card"><div class="label">Saldo (caixa)</div><div class="value ${saldo>=0?'success':'danger'}">${fmtMoney(saldo)}</div></div>
+    </div><div class="section-title">Lançamentos</div>`;
+  if(ativos.length===0){ body += `<div class="empty">Nenhum lançamento ainda.</div>`; }
+  else {
+    const ordered = [...ativos].sort((a,b)=>b.data.localeCompare(a.data));
+    body += `<div class="card" style="padding:0;overflow-x:auto;"><table>
+      <tr><th>Data</th><th>Descrição</th><th>Fornecedor</th><th>Categoria</th><th>Valor</th><th></th></tr>
+      ${ordered.map(f=>{
+        const tag = f.tipo==='receita' ? `<span class="badge badge-ok">receita</span>`
+          : (f.categoria==='ingrediente' ? `<span class="badge badge-low">ingrediente</span>` : `<span class="badge badge-danger">outra despesa</span>`);
+        return `<tr>
+        <td class="mono">${fmtDate(f.data)}</td><td>${esc(f.descricao)}</td>
+        <td style="font-size:12.5px;color:var(--text-dim);">${esc(f.fornecedor||'—')}</td>
+        <td>${tag}</td>
+        <td class="mono">${f.tipo==='despesa'?'-':''}${fmtMoney(f.valor)}</td>
+        <td class="row-actions"><button class="icon-btn del" title="Excluir" onclick="excluirFinanceiro('${f.id}')">✕</button></td>
+      </tr>`;
+      }).join('')}
+    </table></div>`;
+  }
+  view.innerHTML = body;
+}
+
+// Contas a pagar: fornecedores, serviços etc. com vencimento
+function renderContasAPagar(view){
+  const pendentes = state.financeiro.filter(f=>f.tipo==='despesa' && f.status==='pendente')
+    .sort((a,b)=>(a.vencimento||a.data).localeCompare(b.vencimento||b.data));
+  const hoje = todayStr();
+  const total = pendentes.reduce((s,f)=>s+Number(f.valor),0);
+  const atrasado = pendentes.filter(f=>(f.vencimento||f.data) < hoje).reduce((s,f)=>s+Number(f.valor),0);
+  let body = financeiroTabsHtml() + `<div class="grid grid-4" style="margin-bottom:14px;">
+      <div class="card stat-card"><div class="label">Total a pagar</div><div class="value warning">${fmtMoney(total)}</div></div>
+      <div class="card stat-card"><div class="label">Em atraso</div><div class="value ${atrasado>0?'danger':'success'}">${fmtMoney(atrasado)}</div></div>
+    </div>
+    <div style="margin-bottom:14px;"><button class="btn btn-warning" onclick="openFinanceiroModal(true)">+ Nova conta a pagar</button></div>`;
+  if(pendentes.length===0){
+    body += `<div class="empty">Nenhuma conta pendente. Tudo pago!</div>`;
+  } else {
+    body += `<div class="card" style="padding:0;overflow-x:auto;"><table>
+      <tr><th>Vencimento</th><th>Fornecedor / serviço</th><th>Descrição</th><th>Valor</th><th></th></tr>
+      ${pendentes.map(f=>{
+        const venc = f.vencimento || f.data;
+        const atr = venc < hoje;
+        return `<tr>
+          <td class="mono">${fmtDate(venc)} ${atr?'<span class="badge badge-danger">atrasada</span>':(venc===hoje?'<span class="badge badge-low">vence hoje</span>':'')}</td>
+          <td>${esc(f.fornecedor||'—')}</td>
+          <td>${esc(f.descricao)}</td>
+          <td class="mono">${fmtMoney(f.valor)}</td>
+          <td class="row-actions">
+            <button class="btn btn-success btn-sm" onclick="marcarComoPago('${f.id}')">Marcar pago</button>
+            <button class="icon-btn del" title="Excluir" onclick="excluirFinanceiro('${f.id}')">✕</button>
+          </td>
+        </tr>`;
+      }).join('')}
+    </table></div>`;
+  }
+  view.innerHTML = body;
+}
+
+function marcarComoPago(id){
+  const f = state.financeiro.find(x=>x.id===id);
+  if(!f) return;
+  askConfirm(`Marcar <b>${esc(f.descricao)}</b> (${fmtMoney(f.valor)}) como pago hoje?`, async ()=>{
+    const f = state.financeiro.find(x=>x.id===id); if(!f) return;
+    f.status = 'pago';
+    f.data = todayStr(); // passa a contar no mês em que foi realmente pago
+    await saveKey('financeiro', state.financeiro);
+    render();
+    toast('Conta marcada como paga.', 'ok');
+  }, {title:'Confirmar pagamento', okLabel:'Marcar como pago', danger:false});
+}
+
+function openFinanceiroModal(pendente){
+  const sugestoes = fornecedoresConhecidos().map(n=>`<option value="${esc(n)}">`).join('');
+  showModal(`
+    <h2>${pendente?'Nova conta a pagar':'Novo lançamento'}</h2>
+    <div class="field"><label>Tipo</label><select id="f-tipo" onchange="atualizarCamposFinanceiro()">
+      <option value="receita">Receita</option><option value="despesa" ${pendente?'selected':''}>Despesa</option></select></div>
+    <div id="f-despesa-wrap" style="display:none;">
+      <div class="field">
+        <label>Categoria da despesa</label>
+        <select id="f-categoria">
+          <option value="outra">Outras despesas (aluguel, gás, contas, serviços...)</option>
+          <option value="ingrediente">Compra de ingredientes/estoque</option>
+        </select>
+        <div class="hint" style="margin-top:4px;">Compra de ingrediente já entra no custo (CMV) quando a pizza é vendida — marcando aqui, ela não conta duas vezes no lucro líquido do Painel.</div>
+      </div>
+      <div class="field"><label>Fornecedor / serviço (opcional)</label>
+        <input id="f-fornecedor" list="fornecedores-list" placeholder="Ex: Distribuidora ABC, Contador, Internet">
+        <datalist id="fornecedores-list">${sugestoes}</datalist></div>
+      <div class="field"><label>Situação</label><select id="f-situacao" onchange="atualizarCamposFinanceiro()">
+        <option value="pago" ${pendente?'':'selected'}>Já paguei</option><option value="pendente" ${pendente?'selected':''}>A pagar (agendar)</option></select></div>
+    </div>
+    <div class="field"><label>Descrição</label><input id="f-desc" placeholder="Ex: Compra de queijo"></div>
+    <div class="field-row">
+      <div class="field"><label>Valor (R$)</label><input id="f-valor" type="number" step="0.01" value="0"></div>
+      <div class="field"><label id="f-data-label">Data</label><input id="f-data" type="date" value="${todayStr()}"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarFinanceiro()">Salvar</button>
+    </div>
+  `);
+  atualizarCamposFinanceiro();
+}
+// mostra/esconde os campos de despesa e troca "Data" por "Vencimento" nas contas a pagar
+function atualizarCamposFinanceiro(){
+  const tipo = document.getElementById('f-tipo').value;
+  document.getElementById('f-despesa-wrap').style.display = tipo==='despesa' ? 'block' : 'none';
+  const pend = tipo==='despesa' && document.getElementById('f-situacao').value==='pendente';
+  document.getElementById('f-data-label').textContent = pend ? 'Vencimento' : 'Data';
+}
+async function salvarFinanceiro(){
+  const descricao = document.getElementById('f-desc').value.trim();
+  if(!descricao){ toast('Informe uma descrição.','erro'); return; }
+  const valor = Number(document.getElementById('f-valor').value||0);
+  if(valor<=0){ toast('Informe um valor maior que zero.','erro'); return; }
+  const tipo = document.getElementById('f-tipo').value;
+  const desp = tipo==='despesa';
+  const data = document.getElementById('f-data').value || todayStr();
+  const status = desp ? document.getElementById('f-situacao').value : 'pago';
+  state.financeiro.push({ id:uid(), tipo, categoria: desp ? document.getElementById('f-categoria').value : null,
+    fornecedor: desp ? document.getElementById('f-fornecedor').value.trim() : '',
+    descricao, valor, data, status, vencimento: desp ? data : null });
+  await saveKey('financeiro', state.financeiro);
+  closeModal();
+  if(desp && status==='pendente'){ financeiroView = 'contas'; }
+  render();
+  toast(status==='pendente' ? 'Conta a pagar agendada.' : 'Lançamento salvo.', 'ok');
+}
+function excluirFinanceiro(id){
+  const f = state.financeiro.find(x=>x.id===id);
+  if(!f) return;
+  askConfirm(`Excluir o lançamento <b>${esc(f.descricao)}</b> (${fmtMoney(f.valor)})?`, async ()=>{
+    state.financeiro = state.financeiro.filter(x=>x.id!==id);
+    await saveKey('financeiro', state.financeiro);
+    render();
+  }, {title:'Excluir lançamento'});
+}
+
+/* ---------- CARDÁPIO ---------- */
+function renderCardapio(view){
+  if(state.cardapio.length===0){
+    view.innerHTML = `<div class="empty">Nenhum item cadastrado ainda.<br>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
+      <button class="btn btn-primary" style="margin-top:0" onclick="openPizzaModal()">+ Cadastrar primeira pizza</button>
+      <button class="btn btn-success" style="margin-top:0" onclick="openBebidaModal()">+ Cadastrar bebida</button></div></div>`;
+    return;
+  }
+  const pizzas = state.cardapio.filter(p=>(p.categoria||'pizza')==='pizza');
+  const bebidas = state.cardapio.filter(p=>p.categoria==='bebida');
+  view.innerHTML = `<div class="section-title">Pizzas</div>` + (pizzas.length ? `<div class="pizza-grid">` : `<div class="empty">Nenhuma pizza cadastrada.</div><div class="pizza-grid">`) + pizzas.map(p=>{
+    const temFicha = p.ingredientes && p.ingredientes.length>0;
+    let ingredientesHtml = '';
+    let tabela = '';
+    let planejamentoHtml = '';
+    // NOVO: quantas vezes essa pizza já foi vendida (planejamento/desempenho).
+    const vendas = vendasPorPizza(p.id);
+    const vendasHtml = `<div style="font-size:11.5px;color:var(--text-dim);">Vendida ${vendas.mesQtd}x este mês (${vendas.totalQtd} no total)</div>`;
+    if(temFicha){
+      const breakdown = breakdownIngredientesPizza(p, 'M');
+      // CORRIGIDO: se algum ingrediente da ficha foi removido do estoque, mostra
+      // um aviso claro em vez de só deixar "(removido)" discreto na lista.
+      const faltando = breakdown.filter(b=>b.nome==='(removido)').length;
+      ingredientesHtml = `<div class="ficha-titulo">Ficha técnica (tamanho M)</div>
+        ${ faltando ? `<div class="warn-line">⚠ ${faltando} ingrediente(s) desta ficha foram removidos do estoque — o custo abaixo está incompleto.</div>` : '' }
+        <div class="ficha-lista">` + breakdown.map(b=>`
+          <div class="ficha-item"><span${b.nome==='(removido)'?' style="color:var(--danger);"':''}>${b.quantidade.toFixed(2)} ${b.unidade} de ${esc(b.nome)}</span><span class="mono">${fmtMoney(b.custo)}</span></div>
+        `).join('') + `</div>`;
+
+      tabela = `<table><tr><th></th><th>Preço venda</th><th>Custo produção</th><th>Seu lucro</th></tr>` +
+        ['P','M','G'].map(t=>{
+          const preco = Number(p.precos[t]||0);
+          const custo = custoIngredientesPizza(p,t)||0;
+          const margem = preco - custo;
+          const margemPct = preco>0 ? (margem/preco*100) : 0;
+          return `<tr><td>${t}</td><td class="mono">${fmtMoney(preco)}</td><td class="mono">${fmtMoney(custo)}</td>
+            <td class="mono ${margem>=0?'margin-pos':'margin-neg'}">${fmtMoney(margem)} (${margemPct.toFixed(0)}%)</td></tr>`;
+        }).join('') + `</table>`;
+
+      // NOVO — planejamento: quantas pizzas M dá pra fazer agora com o estoque atual.
+      const prod = producaoPossivel(p, 'M');
+      if(prod){
+        const cor = prod.qtd<=0 ? 'var(--danger)' : (prod.qtd<=5 ? 'var(--warning)' : 'var(--success)');
+        planejamentoHtml = `<div style="font-size:12px;color:${cor};">
+          ${ prod.qtd<=0 ? `⚠ Sem estoque suficiente para fazer (falta ${esc(prod.limitante)})` : `Dá pra fazer <b>${prod.qtd}</b> pizza(s) M agora — limitado por ${esc(prod.limitante)}` }
+        </div>`;
+      }
+    } else {
+      ingredientesHtml = `<div class="no-recipe">Sem ficha técnica — edite a pizza e adicione os ingredientes usados para ver quanto ela custa pra produzir e quanto você lucra.</div>`;
+      tabela = `<table><tr><th>P</th><th>M</th><th>G</th></tr><tr>
+        <td class="mono">${fmtMoney(p.precos.P)}</td><td class="mono">${fmtMoney(p.precos.M)}</td><td class="mono">${fmtMoney(p.precos.G)}</td></tr></table>`;
+    }
+    return `<div class="pizza-card">
+      <div class="name">${esc(p.nome)}</div>
+      ${vendasHtml}
+      ${planejamentoHtml}
+      ${ingredientesHtml}
+      ${tabela}
+      <div class="row-actions">
+        <button class="icon-btn edit" onclick="openPizzaModal('${p.id}')">✎ Editar</button>
+        <button class="icon-btn del" onclick="excluirPizza('${p.id}')">✕ Remover</button>
+      </div>
+    </div>`;
+  }).join('') + `</div>` +
+  `<div class="section-title">Bebidas</div>` +
+  (bebidas.length ? `<div class="pizza-grid">${bebidas.map(renderBebidaCard).join('')}</div>`
+    : `<div class="empty">Nenhuma bebida cadastrada.<br><button class="btn btn-success" onclick="openBebidaModal()">+ Cadastrar bebida (ex: refrigerante)</button></div>`);
+}
+
+// Card de bebida: preço único, sem ficha de tamanhos. Se estiver ligada a um item do
+// estoque, cada venda baixa 1 unidade automaticamente.
+function renderBebidaCard(b){
+  const vinculo = b.ingredientes && b.ingredientes[0];
+  const est = vinculo ? state.estoque.find(e=>e.id===vinculo.estoqueId) : null;
+  const preco = Number(b.precos.U||0);
+  const vendas = vendasPorPizza(b.id);
+  let estoqueHtml, custoHtml = '';
+  if(vinculo && est){
+    const custo = Number(est.custoUnitario||0) * Number(vinculo.quantidade);
+    const margem = preco - custo;
+    const baixo = Number(est.quantidade) <= Number(est.minimo);
+    estoqueHtml = `<div style="font-size:12px;color:${baixo?'var(--danger)':'var(--success)'};">${baixo?'⚠ ':''}${est.quantidade} ${esc(est.unidade)} em estoque (${esc(est.nome)})</div>`;
+    custoHtml = `<table><tr><th>Preço venda</th><th>Custo</th><th>Seu lucro</th></tr><tr>
+      <td class="mono">${fmtMoney(preco)}</td><td class="mono">${fmtMoney(custo)}</td>
+      <td class="mono ${margem>=0?'margin-pos':'margin-neg'}">${fmtMoney(margem)}</td></tr></table>`;
+  } else {
+    estoqueHtml = vinculo
+      ? `<div class="warn-line">⚠ O item de estoque ligado a esta bebida foi removido.</div>`
+      : `<div class="no-recipe">Sem controle de estoque — edite e ligue a um item do Estoque para baixar automaticamente a cada venda.</div>`;
+    custoHtml = `<table><tr><th>Preço venda</th></tr><tr><td class="mono">${fmtMoney(preco)}</td></tr></table>`;
+  }
+  return `<div class="pizza-card">
+    <div class="name">${esc(b.nome)} <span class="badge badge-ok" style="font-family:'Work Sans';text-transform:none;">bebida</span></div>
+    <div style="font-size:11.5px;color:var(--text-dim);">Vendida ${vendas.mesQtd}x este mês (${vendas.totalQtd} no total)</div>
+    ${estoqueHtml}
+    ${custoHtml}
+    <div class="row-actions">
+      <button class="icon-btn edit" onclick="openBebidaModal('${b.id}')">✎ Editar</button>
+      <button class="icon-btn del" onclick="excluirPizza('${b.id}')">✕ Remover</button>
+    </div>
+  </div>`;
+}
+
+let bebidaEditId = null;
+function openBebidaModal(id){
+  bebidaEditId = id || null;
+  const editing = state.cardapio.find(p=>p.id===id);
+  const vinc = editing && editing.ingredientes && editing.ingredientes[0];
+  const opts = `<option value="">Sem controle de estoque</option>` +
+    state.estoque.map(e=>`<option value="${e.id}" ${vinc&&vinc.estoqueId===e.id?'selected':''}>${esc(e.nome)} (${esc(e.unidade)})</option>`).join('');
+  showModal(`
+    <h2>${editing?'Editar bebida':'Nova bebida'}</h2>
+    <div class="field"><label>Nome</label><input id="f-nome" placeholder="Ex: Refrigerante lata 350ml" value="${editing?esc(editing.nome):''}"></div>
+    <div class="field"><label>Preço (R$)</label><input id="f-preco" type="number" step="0.01" value="${editing?editing.precos.U:0}"></div>
+    <div class="field"><label>Item do estoque ligado</label><select id="f-estoque-bebida">${opts}</select></div>
+    <div class="field"><label>Quantidade baixada por unidade vendida</label><input id="f-qtd-bebida" type="number" step="0.01" value="${vinc?vinc.quantidade:1}"></div>
+    <div class="hint">${state.estoque.length===0?'Cadastre a bebida no Estoque (ex: unidade "un") para controlar o saldo e o custo.':'Ligando ao Estoque, cada venda baixa o saldo e entra no relatório de saídas.'}</div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-success" onclick="salvarBebida()">Salvar</button>
+    </div>
+  `);
+}
+async function salvarBebida(){
+  const nome = document.getElementById('f-nome').value.trim();
+  if(!nome){ toast('Informe o nome da bebida.','erro'); return; }
+  const preco = Number(document.getElementById('f-preco').value||0);
+  if(preco<=0){ toast('Informe o preço da bebida.','erro'); return; }
+  const estoqueId = document.getElementById('f-estoque-bebida').value;
+  const qtd = Number(document.getElementById('f-qtd-bebida').value||1);
+  const dados = { nome, categoria:'bebida', precos:{ U:preco }, ingredientes: estoqueId ? [{estoqueId, quantidade: qtd>0?qtd:1}] : [] };
+  if(bebidaEditId){
+    const idx = state.cardapio.findIndex(p=>p.id===bebidaEditId);
+    state.cardapio[idx] = { ...state.cardapio[idx], ...dados };
+  } else {
+    state.cardapio.push({ id:uid(), ...dados });
+  }
+  await saveKey('cardapio', state.cardapio);
+  closeModal(); render();
+  toast('Bebida salva.','ok');
+}
+
+let pizzaIngredientes = [];
+let pizzaEditId = null;
+function openPizzaModal(id){
+  pizzaEditId = id || null;
+  const editing = state.cardapio.find(p=>p.id===id);
+  pizzaIngredientes = editing && editing.ingredientes ? JSON.parse(JSON.stringify(editing.ingredientes)) : [];
+  const estoqueOpts = state.estoque.map(e=>`<option value="${e.id}">${esc(e.nome)} (${esc(e.unidade)})</option>`).join('');
+  showModal(`
+    <h2>${editing?'Editar pizza':'Nova pizza'}</h2>
+    <div class="field"><label>Nome</label><input id="f-nome" placeholder="Ex: Margherita" value="${editing?esc(editing.nome):''}"></div>
+    <div class="field-row">
+      <div class="field"><label>Preço P</label><input id="f-p" type="number" step="0.01" value="${editing?editing.precos.P:0}"></div>
+      <div class="field"><label>Preço M</label><input id="f-m" type="number" step="0.01" value="${editing?editing.precos.M:0}"></div>
+      <div class="field"><label>Preço G</label><input id="f-g" type="number" step="0.01" value="${editing?editing.precos.G:0}"></div>
+    </div>
+    <div class="field-row">
+      <label style="width:100%;font-size:11.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.04em;font-family:Oswald;margin-bottom:5px;">Ficha técnica (quantidade para tamanho M)</label>
+    </div>
+    ${ state.estoque.length===0 ? `<div class="hint">Cadastre ingredientes no Estoque para montar a ficha técnica e calcular custo/margem.</div>` : `
+    <div class="field-row">
+      <div class="field" style="flex:2"><select id="f-ingrediente">${estoqueOpts}</select></div>
+      <div class="field" style="flex:1"><input id="f-qtd-ing" type="number" step="0.01" placeholder="Qtd" value="0.1"></div>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="adicionarIngredientePizza()">+ Adicionar ingrediente</button>
+    `}
+    <div id="ingredientes-lista" style="margin-top:10px;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarPizza()">Salvar</button>
+    </div>
+  `);
+  renderIngredientesLista();
+}
+function adicionarIngredientePizza(){
+  const estoqueId = document.getElementById('f-ingrediente').value;
+  const quantidade = Number(document.getElementById('f-qtd-ing').value||0);
+  if(quantidade<=0) return;
+  const existing = pizzaIngredientes.find(i=>i.estoqueId===estoqueId);
+  if(existing){ existing.quantidade = quantidade; } else { pizzaIngredientes.push({estoqueId, quantidade}); }
+  renderIngredientesLista();
+}
+function removerIngredientePizza(estoqueId){ pizzaIngredientes = pizzaIngredientes.filter(i=>i.estoqueId!==estoqueId); renderIngredientesLista(); }
+function renderIngredientesLista(){
+  const el = document.getElementById('ingredientes-lista'); if(!el) return;
+  if(pizzaIngredientes.length===0){ el.innerHTML = ''; return; }
+  el.innerHTML = pizzaIngredientes.map(i=>{
+    const est = state.estoque.find(e=>e.id===i.estoqueId);
+    const nome = est ? est.nome : '(removido)';
+    const unidade = est ? est.unidade : '';
+    return `<div class="item-line"><span>${i.quantidade} ${esc(unidade)} de ${esc(nome)}</span>
+      <button class="icon-btn del" onclick="removerIngredientePizza('${i.estoqueId}')">✕</button></div>`;
+  }).join('');
+}
+async function salvarPizza(){
+  const nome = document.getElementById('f-nome').value.trim();
+  if(!nome){ toast('Informe o nome da pizza.','erro'); return; }
+  const dados = { nome, categoria:'pizza', precos:{ P:Number(document.getElementById('f-p').value||0), M:Number(document.getElementById('f-m').value||0), G:Number(document.getElementById('f-g').value||0) },
+    ingredientes: pizzaIngredientes };
+  if(pizzaEditId){
+    const idx = state.cardapio.findIndex(p=>p.id===pizzaEditId);
+    state.cardapio[idx] = { ...state.cardapio[idx], ...dados };
+  } else {
+    state.cardapio.push({ id:uid(), ...dados });
+  }
+  await saveKey('cardapio', state.cardapio);
+  closeModal(); render();
+}
+// Exclui pizza ou bebida do cardápio, com confirmação em janela própria.
+function excluirPizza(id){
+  const item = state.cardapio.find(p=>p.id===id);
+  if(!item) return;
+  askConfirm(`Excluir <b>${esc(item.nome)}</b> do cardápio? Os pedidos antigos continuam guardados.`, async ()=>{
+    state.cardapio = state.cardapio.filter(p=>p.id!==id);
+    await saveKey('cardapio', state.cardapio);
+    render();
+  }, {title:'Remover do cardápio'});
+}
+
+/* ---------- MOTOBOY / ROTA ---------- */
+// Portal das entregas: lista os pedidos Delivery que já estão "Prontos", monta a ordem
+// de paradas e gera a rota (Google Maps), o aviso por WhatsApp e o link do Waze.
+let rotaOrdem = [];        // ids dos pedidos, na ordem em que o motoboy vai passar
+let rotaSel = new Set();   // pedidos marcados para sair nesta rota
+let rotaVisto = new Set(); // pedidos que já foram listados (para marcar os novos automaticamente)
+let rotaInfo = null;       // resultado da última otimização {dist, dur, metodo, sig}
+let rotaBusy = false;
+const MAX_PARADAS = 10;    // limite do link do Google Maps (origem + 9 paradas + destino)
+
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+function enderecoCompleto(p){
+  return [p.endereco, p.bairro, state.config.cidade].filter(x=>x && String(x).trim()).join(', ');
+}
+function enderecoLoja(){
+  return [state.config.lojaEndereco, state.config.cidade].filter(x=>x && String(x).trim()).join(', ');
+}
+
+// mantém seleção e ordem coerentes com os pedidos que estão realmente prontos
+function reconciliarRota(){
+  const prontos = state.pedidos.filter(p=>p.tipo==='Delivery' && p.status==='pronto');
+  const ids = new Set(prontos.map(p=>p.id));
+  prontos.forEach(p=>{ if(!rotaVisto.has(p.id)){ rotaVisto.add(p.id); if(p.endereco) rotaSel.add(p.id); } });
+  rotaSel = new Set([...rotaSel].filter(id=>ids.has(id)));
+  rotaOrdem = rotaOrdem.filter(id=>rotaSel.has(id));
+  prontos.filter(p=>rotaSel.has(p.id) && !rotaOrdem.includes(p.id))
+    .sort((a,b)=>a.criadoEm.localeCompare(b.criadoEm)).forEach(p=>rotaOrdem.push(p.id));
+  return prontos;
+}
+function paradasRota(){ return rotaOrdem.map(id=>state.pedidos.find(p=>p.id===id)).filter(Boolean); }
+
+function textoCobranca(p){
+  if(p.pagamento==='Dinheiro') return `Cobrar ${fmtMoney(p.total)} em dinheiro` + (p.valorRecebido ? ` — levar troco de ${fmtMoney(p.troco||0)} (cliente paga com ${fmtMoney(p.valorRecebido)})` : '');
+  if(p.pagamento==='Cartão') return `Cobrar ${fmtMoney(p.total)} no cartão (levar a maquininha)`;
+  return `${fmtMoney(p.total)} — Pix (confirmar o pagamento)`;
+}
+
+/* --- links --- */
+function urlMaps(stops){
+  const lista = stops.slice(0,MAX_PARADAS).map(enderecoCompleto);
+  const destino = lista[lista.length-1];
+  const intermediarias = lista.slice(0,-1);
+  let u = 'https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler';
+  const orig = enderecoLoja();
+  if(orig) u += '&origin=' + encodeURIComponent(orig);
+  u += '&destination=' + encodeURIComponent(destino);
+  if(intermediarias.length) u += '&waypoints=' + intermediarias.map(encodeURIComponent).join('%7C');
+  return u;
+}
+function urlWaze(p){ return 'https://waze.com/ul?navigate=yes&q=' + encodeURIComponent(enderecoCompleto(p)); }
+function textoWhatsApp(stops){
+  const nome = state.config.motoboyNome ? ' para ' + state.config.motoboyNome : '';
+  let t = `🏍️ *Hangar 30* — ${stops.length} entrega(s)${nome}\n\n`;
+  stops.forEach((p,i)=>{
+    t += `*${i+1}) Cupom ${fmtCupom(p.numero)} — ${p.cliente}*\n📍 ${enderecoCompleto(p)}${p.complemento?' ('+p.complemento+')':''}\n`;
+    if(p.telefone) t += `📞 ${p.telefone}\n`;
+    t += `💰 ${textoCobranca(p)}\n\n`;
+  });
+  return t + `🗺️ Rota no mapa:\n${urlMaps(stops)}`;
+}
+function urlWhatsApp(stops){
+  let tel = String(state.config.motoboyTel||'').replace(/\D/g,'');
+  if(tel && !tel.startsWith('55') && tel.length<=11) tel = '55'+tel;
+  return 'https://wa.me/' + tel + '?text=' + encodeURIComponent(textoWhatsApp(stops));
+}
+async function copiarLinkRota(){
+  const url = urlMaps(paradasRota().slice(0,MAX_PARADAS));
+  try{ await navigator.clipboard.writeText(url); toast('Link da rota copiado.','ok'); }
+  catch(e){
+    showModal(`<h2>Link da rota</h2><p style="font-size:13px;color:var(--text-dim);margin-top:0;">Toque no campo, selecione e copie:</p>
+      <input readonly value="${esc(url)}" onclick="this.select()">
+      <div class="modal-actions"><button class="btn btn-primary" onclick="closeModal()">Fechar</button></div>`);
+  }
+}
+
+/* --- otimização da ordem (geocodificação + OSRM; se falhar, cálculo local) --- */
+async function geocodificar(texto){
+  const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=' + encodeURIComponent(texto);
+  const r = await fetch(url, {headers:{'Accept':'application/json'}});
+  if(!r.ok) throw new Error('geocode ' + r.status);
+  const j = await r.json();
+  if(!j.length) return null;
+  return { lat: parseFloat(j[0].lat), lon: parseFloat(j[0].lon) };
+}
+async function coordsLoja(){
+  const chave = enderecoLoja();
+  if(state.config.lojaCoords && state.config.lojaChave===chave) return state.config.lojaCoords;
+  const c = await geocodificar(chave);
+  if(!c) throw new Error('LOJA');
+  state.config.lojaCoords = c; state.config.lojaChave = chave;
+  await saveKey('config', state.config);
+  await sleep(1100); // o serviço gratuito pede no máximo 1 consulta por segundo
+  return c;
+}
+async function ordemOSRM(origem, ps){
+  const coords = [origem, ...ps.map(p=>p.coords)].map(c=>c.lon + ',' + c.lat).join(';');
+  const r = await fetch(`https://router.project-osrm.org/trip/v1/driving/${coords}?source=first&roundtrip=true&overview=false`);
+  if(!r.ok) throw new Error('osrm ' + r.status);
+  const j = await r.json();
+  if(j.code!=='Ok') throw new Error('osrm ' + j.code);
+  // j.waypoints segue a ordem de envio (0 = loja); waypoint_index = posição na viagem otimizada
+  const ordenados = ps.map((p,i)=>({ p, pos: j.waypoints[i+1].waypoint_index })).sort((a,b)=>a.pos-b.pos);
+  return { ids: ordenados.map(x=>x.p.id), dist: j.trips[0].distance, dur: j.trips[0].duration, metodo:'osrm' };
+}
+function haversine(a,b){
+  const R = 6371000, rad = x=>x*Math.PI/180;
+  const dLat = rad(b.lat-a.lat), dLon = rad(b.lon-a.lon);
+  const h = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+// plano B: vizinho mais próximo + 2-opt, em linha reta, com volta à loja
+function ordemLocal(origem, ps){
+  const pts = [origem, ...ps.map(p=>p.coords)];
+  const d = (i,j)=>haversine(pts[i], pts[j]);
+  const custo = r => r.reduce((s,v,k)=> k ? s + d(r[k-1], v) : 0, 0);
+  let rota = [0]; const resta = new Set();
+  for(let i=1;i<pts.length;i++) resta.add(i);
+  while(resta.size){
+    const ult = rota[rota.length-1]; let melhor = null, md = Infinity;
+    resta.forEach(i=>{ const x = d(ult,i); if(x<md){ md = x; melhor = i; } });
+    rota.push(melhor); resta.delete(melhor);
+  }
+  rota.push(0);
+  let melhorou = true;
+  while(melhorou){
+    melhorou = false;
+    for(let i=1;i<rota.length-2;i++) for(let j=i+1;j<rota.length-1;j++){
+      const nova = [...rota.slice(0,i), ...rota.slice(i,j+1).reverse(), ...rota.slice(j+1)];
+      if(custo(nova) < custo(rota) - 1e-6){ rota = nova; melhorou = true; }
+    }
+  }
+  return { ids: rota.slice(1,-1).map(i=>ps[i-1].id), dist: custo(rota), dur: null, metodo:'local' };
+}
+
+async function otimizarRota(){
+  if(rotaBusy) return;
+  const stops = paradasRota().slice(0,MAX_PARADAS);
+  if(stops.length<2){ toast('Marque pelo menos 2 entregas para calcular a melhor ordem.','aviso'); return; }
+  if(!state.config.lojaEndereco){ toast('Informe o endereço da loja em "Dados da loja / motoboy" para calcular a melhor ordem.','aviso',7000); return; }
+  rotaBusy = true; render();
+  toast('Localizando os endereços no mapa… pode levar alguns segundos.','', 4000);
+  try{
+    const origem = await coordsLoja();
+    const naoAchou = [];
+    for(const p of stops){
+      const chave = enderecoCompleto(p);
+      if(!p.coords || p.coordsChave!==chave){
+        const c = await geocodificar(chave);
+        await sleep(1100);
+        if(c){ p.coords = c; p.coordsChave = chave; } else { p.coords = null; naoAchou.push(p); }
+      }
+    }
+    await saveKey('pedidos', state.pedidos);
+    const achados = stops.filter(p=>p.coords);
+    if(naoAchou.length) toast('Não encontrei no mapa: ' + naoAchou.map(p=>fmtCupom(p.numero)+' '+p.cliente).join(', ') + '. Ficam no fim — ajuste com as setas.', 'aviso', 10000);
+    if(achados.length<2){ toast('Não consegui localizar endereços suficientes para otimizar.','erro'); return; }
+    let info;
+    try{ info = await ordemOSRM(origem, achados); }
+    catch(e){ info = ordemLocal(origem, achados); }
+    const resto = rotaOrdem.filter(id=>!info.ids.includes(id));
+    rotaOrdem = [...info.ids, ...resto];
+    rotaInfo = { ...info, sig: rotaOrdem.join(',') };
+    toast(info.metodo==='osrm' ? 'Melhor ordem calculada.' : 'Ordem calculada em linha reta (serviço de rotas indisponível).', 'ok');
+  }catch(e){
+    if(e && e.message==='LOJA') toast('Não encontrei o endereço da loja no mapa. Confira em "Dados da loja / motoboy".','erro',8000);
+    else toast('Não consegui acessar o serviço de mapas (sem internet ou bloqueado neste ambiente). Ordene manualmente com as setas ↑ ↓.','erro',9000);
+  }finally{
+    rotaBusy = false; render();
+  }
+}
+function textoInfoRota(){
+  if(!rotaInfo) return '';
+  const km = (rotaInfo.dist/1000).toFixed(1).replace('.',',');
+  return rotaInfo.metodo==='osrm'
+    ? `Ordem otimizada por ruas: ≈ ${km} km e ≈ ${Math.round(rotaInfo.dur/60)} min (ida e volta à loja).`
+    : `Ordem estimada em linha reta: ≈ ${km} km (ida e volta). Serviço de rotas indisponível — é só uma aproximação.`;
+}
+
+/* --- ações da lista --- */
+function toggleParada(id){
+  if(rotaSel.has(id)) rotaSel.delete(id); else rotaSel.add(id);
+  render();
+}
+function moverParada(id, dir){
+  const i = rotaOrdem.indexOf(id), j = i + dir;
+  if(i<0 || j<0 || j>=rotaOrdem.length) return;
+  [rotaOrdem[i], rotaOrdem[j]] = [rotaOrdem[j], rotaOrdem[i]];
+  render();
+}
+function entregarParada(id){
+  const p = state.pedidos.find(x=>x.id===id);
+  if(!p) return;
+  const aviso = state.papel==='dono' ? 'A venda será lançada no Financeiro e no Caixa.' : 'A venda será lançada no sistema pelo dono.';
+  askConfirm(`Confirmar a entrega do <b>Cupom ${fmtCupom(p.numero)}</b> (${esc(p.cliente)})? ${aviso}`, async ()=>{
+    if(state.papel==='dono'){ await avancarPedido(id); return; }
+    const { data, error } = await sb.rpc('marcar_entregue', { p_id:id });
+    if(error || !data){ toast('Não consegui registrar a entrega. Confira a internet e tente de novo.','erro',8000); return; }
+    const q = state.pedidos.find(x=>x.id===id); if(q) q.status = 'entregue';
+    render(); toast('Entrega registrada. Bom trabalho!','ok');
+  }, { title:'Confirmar entrega', okLabel:'Entregue', danger:false });
+}
+
+function cardEntrega(p, idx){
+  const sel = rotaSel.has(p.id);
+  const semEnd = !p.endereco;
+  const ult = rotaOrdem.length-1;
+  return `<div class="card" style="margin-bottom:10px;${sel?'':'opacity:.8;'}">
+    <div style="display:flex;gap:12px;align-items:flex-start;">
+      ${ sel ? `<div class="stop-num">${idx+1}</div>` : `<input type="checkbox" style="width:20px;height:20px;padding:0;margin:5px 5px 0 5px;" ${semEnd?'disabled':''} onchange="toggleParada('${p.id}')" title="Incluir na rota">` }
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:600;">Cupom ${fmtCupom(p.numero)} — ${esc(p.cliente)}</div>
+        ${ semEnd ? `<div class="warn-line" style="margin:4px 0;">⚠ Sem endereço de entrega.</div>`
+          : `<div style="font-size:13.5px;margin-top:3px;">📍 ${esc(enderecoCompleto(p))}${p.complemento?` <span style="color:var(--text-dim);">(${esc(p.complemento)})</span>`:''}</div>` }
+        ${ p.telefone ? `<div style="font-size:13px;margin-top:3px;">📞 <a href="tel:${esc(String(p.telefone).replace(/[^\\d+]/g,''))}" style="color:var(--brand);">${esc(p.telefone)}</a></div>` : '' }
+        <div style="font-size:12.5px;color:var(--text-dim);margin-top:3px;">💰 ${esc(textoCobranca(p))}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+          ${ sel ? `<button class="btn btn-ghost btn-sm" onclick="moverParada('${p.id}',-1)" ${idx===0?'disabled style="opacity:.4"':''} title="Subir na ordem">↑</button>
+                    <button class="btn btn-ghost btn-sm" onclick="moverParada('${p.id}',1)" ${idx===ult?'disabled style="opacity:.4"':''} title="Descer na ordem">↓</button>
+                    <button class="btn btn-ghost btn-sm" onclick="toggleParada('${p.id}')">Tirar da rota</button>` : '' }
+          ${ semEnd ? '' : `<a class="btn btn-warning btn-sm" href="${urlWaze(p)}" target="_blank" rel="noopener noreferrer">Waze</a>` }
+          ${ state.papel==='dono' ? `<button class="btn btn-ghost btn-sm" onclick="editarEnderecoModal('${p.id}')">✎ Endereço</button>` : '' }
+          <button class="btn btn-success btn-sm" onclick="entregarParada('${p.id}')">✔ Entregue</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderMotoboy(view){
+  const prontos = reconciliarRota();
+  const paradas = paradasRota();
+  const lote = paradas.slice(0,MAX_PARADAS);
+  if(rotaInfo && rotaInfo.sig !== rotaOrdem.join(',')) rotaInfo = null;
+  const cozinha = state.pedidos.filter(p=>p.tipo==='Delivery' && ['novo','preparando','forno'].includes(p.status));
+  const naoSel = prontos.filter(p=>!rotaSel.has(p.id));
+  let html = '';
+
+  if(!state.config.lojaEndereco && state.papel==='dono'){
+    html += `<div class="card" style="border-left:4px solid var(--warning);margin-bottom:14px;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span>Informe o <b>endereço da loja</b> e a cidade para a rota sair da loja e para calcular a melhor ordem.</span>
+      <button class="btn btn-warning btn-sm" onclick="configMotoboyModal()">Informar agora</button></div>`;
+  }
+
+  if(prontos.length===0){
+    html += `<div class="empty">Nenhuma entrega pronta no momento.<br>Quando um pedido <b>Delivery</b> chegar em "Pronto" na tela de Pedidos, ele aparece aqui.</div>`;
+  } else {
+    if(lote.length){
+      html += `<div class="card" style="margin-bottom:14px;">
+        <div style="font-family:Oswald;text-transform:uppercase;font-size:14px;margin-bottom:10px;">Rota com ${lote.length} entrega(s)</div>
+        ${ paradas.length>MAX_PARADAS ? `<div class="warn-line" style="margin-bottom:8px;">O Google Maps aceita até ${MAX_PARADAS} paradas por rota. As ${paradas.length-MAX_PARADAS} últimas ficam para a próxima saída.</div>` : '' }
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="otimizarRota()" ${rotaBusy?'disabled style="opacity:.6"':''}>${rotaBusy?'Calculando…':'🧭 Otimizar ordem'}</button>
+          <a class="btn btn-success" href="${urlMaps(lote)}" target="_blank" rel="noopener noreferrer">🗺 Abrir rota no Google Maps</a>
+          <a class="btn btn-warning" href="${urlWhatsApp(lote)}" target="_blank" rel="noopener noreferrer">📲 Enviar ao motoboy (WhatsApp)</a>
+          <button class="btn btn-ghost" onclick="copiarLinkRota()">Copiar link</button>
+        </div>
+        ${ rotaInfo ? `<div style="font-size:12.5px;color:var(--text-dim);margin-top:10px;">${textoInfoRota()}</div>` : `<div style="font-size:12.5px;color:var(--text-dim);margin-top:10px;">A ordem atual é a de chegada dos pedidos. Use "Otimizar ordem" ou as setas ↑ ↓ para ajustar.</div>` }
+      </div>`;
+    }
+    html += `<div class="section-title">Paradas (na ordem da rota)</div>`;
+    html += paradas.length ? paradas.map((p,i)=>cardEntrega(p,i)).join('') : `<div class="empty">Nenhuma parada marcada. Marque as entregas abaixo para montar a rota.</div>`;
+    if(naoSel.length){
+      html += `<div class="section-title">Prontas, fora da rota</div>` + naoSel.map(p=>cardEntrega(p,-1)).join('');
+    }
+  }
+
+  if(cozinha.length){
+    html += `<div class="section-title">Delivery ainda na cozinha (${cozinha.length})</div>
+      <div class="card" style="padding:0;overflow-x:auto;"><table>
+      <tr><th>Cupom</th><th>Cliente</th><th>Endereço</th><th>Situação</th></tr>
+      ${cozinha.map(p=>`<tr><td class="mono">${fmtCupom(p.numero)}</td><td>${esc(p.cliente)}</td>
+        <td style="font-size:12.5px;color:var(--text-dim);">${esc(enderecoCompleto(p)||'—')}</td>
+        <td><span class="badge badge-low">${(STATUS.find(s=>s.id===p.status)||{}).label}</span></td></tr>`).join('')}
+      </table></div>`;
+  }
+  view.innerHTML = html;
+}
+
+/* --- cadastros do portal --- */
+function configMotoboyModal(){
+  const c = state.config;
+  showModal(`
+    <h2>Dados da loja / motoboy</h2>
+    <div class="field"><label>Endereço da loja (rua e número)</label><input id="f-loja" value="${esc(c.lojaEndereco||'')}" placeholder="Ex: Av. Brasil, 500"></div>
+    <div class="field"><label>Cidade / UF</label><input id="f-cidade" value="${esc(c.cidade||'')}" placeholder="Ex: Sua cidade, UF"></div>
+    <div class="hint" style="margin-top:-4px;">A cidade é adicionada a todos os endereços de entrega, o que ajuda o mapa a achar o lugar certo.</div>
+    <div class="field-row">
+      <div class="field"><label>Nome do motoboy</label><input id="f-moto-nome" value="${esc(c.motoboyNome||'')}"></div>
+      <div class="field"><label>WhatsApp do motoboy</label><input id="f-moto-tel" type="tel" value="${esc(c.motoboyTel||'')}" placeholder="(00) 90000-0000"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarConfigMotoboy()">Salvar</button>
+    </div>`);
+}
+async function salvarConfigMotoboy(){
+  const c = state.config;
+  const novo = { lojaEndereco: document.getElementById('f-loja').value.trim(), cidade: document.getElementById('f-cidade').value.trim(),
+    motoboyNome: document.getElementById('f-moto-nome').value.trim(), motoboyTel: document.getElementById('f-moto-tel').value.trim() };
+  const mudouLoja = novo.lojaEndereco!==(c.lojaEndereco||'') || novo.cidade!==(c.cidade||'');
+  state.config = { ...c, ...novo };
+  if(mudouLoja){ state.config.lojaCoords = null; state.config.lojaChave = null; state.pedidos.forEach(p=>{ p.coords = null; p.coordsChave = null; }); await saveKey('pedidos', state.pedidos); }
+  rotaInfo = null;
+  await saveKey('config', state.config);
+  closeModal(); render(); toast('Dados salvos.','ok');
+}
+function editarEnderecoModal(id){
+  const p = state.pedidos.find(x=>x.id===id);
+  if(!p) return;
+  showModal(`
+    <h2>Endereço — Cupom ${fmtCupom(p.numero)}</h2>
+    <div class="field-row">
+      <div class="field" style="flex:2"><label>Endereço (rua e número)</label><input id="f-endereco" value="${esc(p.endereco||'')}"></div>
+      <div class="field"><label>Bairro</label><input id="f-bairro" value="${esc(p.bairro||'')}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Telefone</label><input id="f-telefone" type="tel" value="${esc(p.telefone||'')}"></div>
+      <div class="field"><label>Complemento / referência</label><input id="f-compl" value="${esc(p.complemento||'')}"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarEnderecoPedido('${p.id}')">Salvar</button>
+    </div>`);
+}
+async function salvarEnderecoPedido(id){
+  const p = state.pedidos.find(x=>x.id===id);
+  if(!p) return;
+  const end = document.getElementById('f-endereco').value.trim();
+  if(!end){ toast('Informe o endereço.','erro'); return; }
+  p.endereco = end; p.bairro = document.getElementById('f-bairro').value.trim();
+  p.telefone = document.getElementById('f-telefone').value.trim(); p.complemento = document.getElementById('f-compl').value.trim();
+  p.coords = null; p.coordsChave = null;
+  if(p.status==='pronto' && !rotaSel.has(p.id)) rotaSel.add(p.id);
+  rotaInfo = null;
+  await saveKey('pedidos', state.pedidos);
+  closeModal(); render();
+}
+
+/* ---------- CAIXA ---------- */
+// O caixa mede só o DINHEIRO FÍSICO da gaveta: valor inicial + vendas em dinheiro
+// + reforços − sangrias. Pix e cartão aparecem como informação, mas não entram na conferência.
+function caixaAberto(){ return state.caixa.find(c=>!c.fechado) || null; }
+
+// receitas de venda (geradas na entrega do pedido) dentro do período da sessão
+function receitasDaSessao(s){
+  return state.financeiro.filter(f=>{
+    if(f.tipo!=='receita' || !f.ts) return false;
+    return f.ts >= s.abertoEm && (!s.fechadoEm || f.ts <= s.fechadoEm);
+  });
+}
+function vendasDinheiroSessao(s){
+  return receitasDaSessao(s).filter(f=>f.formaPagamento==='Dinheiro').reduce((t,f)=>t+Number(f.valor),0);
+}
+function movimentosSessao(s, tipo){
+  return (s.movimentos||[]).filter(m=>m.tipo===tipo).reduce((t,m)=>t+Number(m.valor),0);
+}
+function esperadoCaixa(s){
+  return Number(s.valorInicial) + vendasDinheiroSessao(s) + movimentosSessao(s,'reforco') - movimentosSessao(s,'sangria');
+}
+
+function renderCaixa(view){
+  const s = caixaAberto();
+  const fechados = state.caixa.filter(c=>c.fechado).sort((a,b)=>b.abertoEm.localeCompare(a.abertoEm));
+  let body = '';
+
+  if(!s){
+    body += `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div><div style="font-family:Oswald;text-transform:uppercase;font-size:15px;">Caixa fechado</div>
+      <div style="font-size:13px;color:var(--text-dim);margin-top:4px;">Abra o caixa informando o troco inicial da gaveta para começar a conferência do dia.</div></div>
+      <button class="btn btn-success" onclick="abrirCaixaModal()">Abrir caixa</button></div>`;
+  } else {
+    const vendasDin = vendasDinheiroSessao(s);
+    const reforcos = movimentosSessao(s,'reforco');
+    const sangrias = movimentosSessao(s,'sangria');
+    const esperado = esperadoCaixa(s);
+    const aberturaTxt = new Date(s.abertoEm).toLocaleDateString('pt-BR') + ' às ' + new Date(s.abertoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    // vendas por forma de pagamento (informativo)
+    const porForma = {};
+    receitasDaSessao(s).forEach(f=>{ const k = f.formaPagamento||'Outros'; porForma[k] = (porForma[k]||0) + Number(f.valor); });
+    const totalVendas = Object.values(porForma).reduce((a,b)=>a+b,0);
+    const antigo = s.data !== todayStr();
+
+    body += `${ antigo ? `<div class="card" style="border-left:4px solid var(--warning);margin-bottom:14px;font-size:13px;">⚠ Este caixa foi aberto em ${aberturaTxt} e ainda está aberto. Feche-o para conferir o dia anterior.</div>` : '' }
+      <div class="card" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div><span class="badge badge-ok">Caixa aberto</span> <span style="font-size:13px;color:var(--text-dim);margin-left:6px;">desde ${aberturaTxt}</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-success btn-sm" onclick="movimentoCaixaModal('reforco')">+ Reforço</button>
+          <button class="btn btn-warning btn-sm" onclick="movimentoCaixaModal('sangria')">− Sangria</button>
+          <button class="btn btn-danger btn-sm" onclick="fecharCaixaModal()">Fechar caixa</button>
+        </div>
+      </div>
+      <div class="grid grid-4">
+        <div class="card stat-card"><div class="label">Troco inicial</div><div class="value brand">${fmtMoney(s.valorInicial)}</div></div>
+        <div class="card stat-card"><div class="label">Vendas em dinheiro</div><div class="value success">${fmtMoney(vendasDin)}</div></div>
+        <div class="card stat-card"><div class="label">Reforços / Sangrias</div><div class="value" style="font-size:20px;"><span style="color:var(--success)">+${fmtMoney(reforcos)}</span> <span style="color:var(--danger)">−${fmtMoney(sangrias)}</span></div></div>
+        <div class="card stat-card"><div class="label">Esperado na gaveta</div><div class="value brand">${fmtMoney(esperado)}</div></div>
+      </div>
+      <div class="section-title">Vendas do turno por forma de pagamento (${fmtMoney(totalVendas)})</div>
+      ${ totalVendas>0 ? `<div class="grid grid-4">${Object.entries(porForma).map(([k,v])=>`<div class="card stat-card"><div class="label">${esc(k)}</div><div class="value" style="font-size:20px;">${fmtMoney(v)}</div></div>`).join('')}</div>`
+        : `<div class="empty">Nenhuma venda entregue neste turno ainda.</div>` }
+      <div class="section-title">Reforços e sangrias</div>
+      ${ (s.movimentos||[]).length ? `<div class="card" style="padding:0;overflow-x:auto;"><table>
+        <tr><th>Hora</th><th>Tipo</th><th>Descrição</th><th>Valor</th></tr>
+        ${[...s.movimentos].reverse().map(m=>`<tr><td class="mono">${m.hora}</td>
+          <td><span class="badge ${m.tipo==='reforco'?'badge-ok':'badge-low'}">${m.tipo==='reforco'?'reforço':'sangria'}</span></td>
+          <td>${esc(m.descricao||'—')}</td><td class="mono">${m.tipo==='reforco'?'+':'−'}${fmtMoney(m.valor)}</td></tr>`).join('')}
+        </table></div>` : `<div class="empty">Sem movimentos manuais neste turno.</div>` }`;
+  }
+
+  body += `<div class="section-title">Histórico de fechamentos</div>`;
+  if(fechados.length===0){ body += `<div class="empty">Nenhum caixa fechado ainda.</div>`; }
+  else {
+    body += `<div class="card" style="padding:0;overflow-x:auto;"><table>
+      <tr><th>Abertura</th><th>Troco inicial</th><th>Vendas dinheiro</th><th>Esperado</th><th>Contado</th><th>Diferença</th></tr>
+      ${fechados.map(c=>{
+        const dif = Number(c.diferenca||0);
+        const cls = Math.abs(dif)<0.005 ? 'badge-ok' : (dif>0 ? 'badge-low' : 'badge-danger');
+        const txt = Math.abs(dif)<0.005 ? 'confere' : (dif>0 ? `sobra ${fmtMoney(dif)}` : `falta ${fmtMoney(-dif)}`);
+        return `<tr><td class="mono">${new Date(c.abertoEm).toLocaleDateString('pt-BR')}</td>
+          <td class="mono">${fmtMoney(c.valorInicial)}</td><td class="mono">${fmtMoney(c.vendasDinheiro||0)}</td>
+          <td class="mono">${fmtMoney(c.esperado||0)}</td><td class="mono">${fmtMoney(c.valorContado||0)}</td>
+          <td><span class="badge ${cls}">${txt}</span></td></tr>`;
+      }).join('')}
+    </table></div>`;
+  }
+  view.innerHTML = body;
+}
+
+function abrirCaixaModal(){
+  showModal(`
+    <h2>Abrir caixa</h2>
+    <div class="field"><label>Troco inicial na gaveta (R$)</label><input id="f-inicial" type="number" step="0.01" value="0"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-success" onclick="salvarAberturaCaixa()">Abrir caixa</button>
+    </div>`);
+}
+async function salvarAberturaCaixa(){
+  if(caixaAberto()){ toast('Já existe um caixa aberto.','erro'); return; }
+  const v = Number(document.getElementById('f-inicial').value||0);
+  if(v<0){ toast('O troco inicial não pode ser negativo.','erro'); return; }
+  state.caixa.push({ id:uid(), data:todayStr(), abertoEm:new Date().toISOString(), valorInicial:v, movimentos:[],
+    fechado:false, fechadoEm:null, valorContado:null, esperado:null, vendasDinheiro:null, diferenca:null });
+  await saveKey('caixa', state.caixa);
+  closeModal(); render(); toast('Caixa aberto.','ok');
+}
+
+function movimentoCaixaModal(tipo){
+  const reforco = tipo==='reforco';
+  showModal(`
+    <h2>${reforco?'Reforço de caixa (entrada de dinheiro)':'Sangria (retirada de dinheiro)'}</h2>
+    <div class="field"><label>Valor (R$)</label><input id="f-mov-valor" type="number" step="0.01" value="0"></div>
+    <div class="field"><label>Motivo</label><input id="f-mov-desc" placeholder="${reforco?'Ex: troco trazido do banco':'Ex: pagamento do motoboy, depósito'}"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn ${reforco?'btn-success':'btn-warning'}" onclick="salvarMovimentoCaixa('${tipo}')">Registrar</button>
+    </div>`);
+}
+async function salvarMovimentoCaixa(tipo){
+  const s = caixaAberto();
+  if(!s){ toast('Abra o caixa primeiro.','erro'); return; }
+  const valor = Number(document.getElementById('f-mov-valor').value||0);
+  if(valor<=0){ toast('Informe um valor maior que zero.','erro'); return; }
+  s.movimentos.push({ id:uid(), tipo, valor, descricao:document.getElementById('f-mov-desc').value.trim(),
+    hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), ts:new Date().toISOString() });
+  await saveKey('caixa', state.caixa);
+  closeModal(); render(); toast(tipo==='reforco'?'Reforço registrado.':'Sangria registrada.','ok');
+}
+
+function fecharCaixaModal(){
+  const s = caixaAberto();
+  if(!s) return;
+  const esperado = esperadoCaixa(s);
+  showModal(`
+    <h2>Fechar caixa</h2>
+    <div class="card" style="margin-bottom:12px;">
+      <div class="label" style="font-size:11.5px;color:var(--text-dim);text-transform:uppercase;">Esperado na gaveta</div>
+      <div class="mono" style="font-size:22px;margin-top:4px;">${fmtMoney(esperado)}</div>
+    </div>
+    <div class="field"><label>Valor contado na gaveta (R$)</label><input id="f-contado" type="number" step="0.01" oninput="atualizarDiferencaCaixa(${esperado})"></div>
+    <div id="dif-caixa" class="mono" style="font-size:15px;margin-bottom:4px;">Informe o valor contado.</div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmarFechamentoCaixa()">Fechar caixa</button>
+    </div>`);
+}
+function atualizarDiferencaCaixa(esperado){
+  const raw = document.getElementById('f-contado').value;
+  const el = document.getElementById('dif-caixa');
+  if(raw===''){ el.textContent = 'Informe o valor contado.'; el.style.color = 'var(--text-dim)'; return; }
+  const dif = Number(raw) - esperado;
+  if(Math.abs(dif)<0.005){ el.textContent = 'Confere!'; el.style.color = 'var(--success)'; }
+  else if(dif>0){ el.textContent = 'Sobra ' + fmtMoney(dif); el.style.color = 'var(--warning)'; }
+  else { el.textContent = 'Falta ' + fmtMoney(-dif); el.style.color = 'var(--danger)'; }
+}
+async function confirmarFechamentoCaixa(){
+  const s = caixaAberto();
+  if(!s) return;
+  const raw = document.getElementById('f-contado').value;
+  if(raw===''){ toast('Informe o valor contado na gaveta.','erro'); return; }
+  const contado = Number(raw);
+  s.fechadoEm = new Date().toISOString();
+  s.vendasDinheiro = vendasDinheiroSessao(s);
+  s.esperado = esperadoCaixa(s);
+  s.valorContado = contado;
+  s.diferenca = Number((contado - s.esperado).toFixed(2));
+  s.fechado = true;
+  await saveKey('caixa', state.caixa);
+  closeModal(); render();
+  toast(Math.abs(s.diferenca)<0.005 ? 'Caixa fechado — confere!' : 'Caixa fechado com diferença de ' + fmtMoney(Math.abs(s.diferenca)) + '.', Math.abs(s.diferenca)<0.005?'ok':'aviso', 7000);
+}
+
+/* ---------- MODAL HELPERS ---------- */
+function showModal(html){
+  document.getElementById('modal-root').innerHTML = `<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`;
+}
+function closeModal(){ document.getElementById('modal-root').innerHTML=''; }
+
+iniciar();
+</script>
+</body>
+</html>
